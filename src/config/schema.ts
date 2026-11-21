@@ -1,0 +1,42 @@
+import {
+  boolean,
+  date,
+  decimal,
+  integer,
+  pgTable,
+  timestamp,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
+
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: varchar("name", { length: 100 }).notNull(),
+  email: varchar("email", { length: 150 }).notNull().unique(),
+  phone: varchar("phone", { length: 20 }).notNull().unique(),
+  passwordHash: varchar("password_hash", { length: 255 }).notNull(),
+  hasStore: boolean("has_store").notNull().default(false),
+  isCustomer: boolean("is_customer").notNull().default(false),
+  isCs: boolean("is_cs").notNull().default(false),
+  consentNetwork: boolean("consent_network").notNull().default(false),
+  isActive: boolean("is_active").notNull().default(true),
+  badgeLevel: varchar("badge_level", { length: 20 }),
+  isPhoneVerified: boolean("is_phone_verified").notNull().default(false),
+  heirPhone: varchar("heir_phone", { length: 20 }),
+  strikeCount: integer("strike_count").notNull().default(0),
+  blockedUntil: timestamp("blocked_until"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const debts = pgTable("debts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  storeId: uuid("store_id").notNull(),
+  customerId: uuid("customer_id").notNull(),
+  amount: decimal("amount", { precision: 12, scale: 2 }).notNull(),
+  amountPaid: decimal("amount_paid", { precision: 12, scale: 2 })
+    .notNull()
+    .default("0"),
+  status: varchar("status", { length: 50 }).notNull(),
+  dueDate: date("due_date"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
