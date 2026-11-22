@@ -1,0 +1,70 @@
+import swaggerJsdoc from "swagger-jsdoc";
+
+const options: swaggerJsdoc.Options = {
+  definition: {
+    openapi: "3.0.0",
+    info: {
+      title: "BonBon API",
+      version: "1.0.0",
+    },
+    servers: [
+      {
+        url: "http://localhost:3000",
+      },
+    ],
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: "http",
+          scheme: "bearer",
+          bearerFormat: "JWT",
+        },
+      },
+      schemas: {
+        User: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            name: { type: "string" },
+            email: { type: "string", format: "email" },
+            phone: { type: "string" },
+            hasStore: { type: "boolean" },
+            isCustomer: { type: "boolean" },
+            isCs: { type: "boolean" },
+            consentNetwork: { type: "boolean" },
+            isActive: { type: "boolean" },
+            badgeLevel: { type: "string", nullable: true },
+            isPhoneVerified: { type: "boolean" },
+            heirPhone: { type: "string", nullable: true },
+            strikeCount: { type: "integer" },
+            blockedUntil: { type: "string", format: "date-time", nullable: true },
+            createdAt: { type: "string", format: "date-time" },
+          },
+        },
+        ErrorResponse: {
+          type: "object",
+          properties: {
+            status: { type: "string", example: "error" },
+            message: { type: "string", example: "Validation failed" },
+            errors: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  field: { type: "string" },
+                  message: { type: "string" },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+  // src/index.ts ikut di-scan karena dokumentasi GET /api/profile ada di sana.
+  apis: ["./src/routes/*.ts", "./src/index.ts"],
+};
+
+export const swaggerSpec = swaggerJsdoc(options);
+
+export default swaggerSpec;
