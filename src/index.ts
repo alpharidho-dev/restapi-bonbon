@@ -3,6 +3,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import { db } from "./config/db";
 import { users } from "./config/schema";
+import authRoutes from "./routes/auth.routes";
 
 dotenv.config();
 
@@ -10,6 +11,8 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
+
+app.use("/api/auth", authRoutes);
 
 app.get("/", (_req: Request, res: Response) => {
   res.send("Hello Express + TypeScript!");

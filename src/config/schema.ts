@@ -16,7 +16,7 @@ export const users = pgTable("users", {
   phone: varchar("phone", { length: 20 }).notNull().unique(),
   passwordHash: varchar("password_hash", { length: 255 }).notNull(),
   hasStore: boolean("has_store").notNull().default(false),
-  isCustomer: boolean("is_customer").notNull().default(false),
+  isCustomer: boolean("is_customer").notNull().default(true),
   isCs: boolean("is_cs").notNull().default(false),
   consentNetwork: boolean("consent_network").notNull().default(false),
   isActive: boolean("is_active").notNull().default(true),
