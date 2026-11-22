@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import { db } from "./config/db";
 import { users } from "./config/schema";
 import authRoutes from "./routes/auth.routes";
+import { authenticate } from "./middlewares/auth.middleware";
 
 dotenv.config();
 
@@ -16,6 +17,14 @@ app.use("/api/auth", authRoutes);
 
 app.get("/", (_req: Request, res: Response) => {
   res.send("Hello Express + TypeScript!");
+});
+
+app.get("/api/profile", authenticate, (req: Request, res: Response) => {
+  res.json({
+    success: true,
+    message: "Profile fetched successfully",
+    data: req.user,
+  });
 });
 
 app.get("/health", async (_req: Request, res: Response) => {
