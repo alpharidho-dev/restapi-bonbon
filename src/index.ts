@@ -5,6 +5,8 @@ import { db } from "./config/db";
 import { users } from "./config/schema";
 import authRoutes from "./routes/auth.routes";
 import { authenticate } from "./middlewares/auth.middleware";
+import swaggerUi from "swagger-ui-express";
+import { swaggerSpec } from "./config/swagger";
 
 dotenv.config();
 
@@ -14,11 +16,66 @@ app.use(cors());
 app.use(express.json());
 
 app.use("/api/auth", authRoutes);
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 app.get("/", (_req: Request, res: Response) => {
   res.send("Hello Express + TypeScript!");
 });
 
+/**
+ * @openapi
+ * /api/profile:
+ *   get:
+ *     summary: Get the authenticated user's JWT payload
+ *     description: >
+ *       Endpoint dummy yang dilindungi middleware `authenticate`. Mengembalikan
+ *       payload JWT yang sudah didecode (id, is_cs, has_store, iat, exp).
+ *     tags:
+ *       - Profile
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Profile fetched successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Profile fetched successfully
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: string
+ *                       format: uuid
+ *                     is_cs:
+ *                       type: boolean
+ *                     has_store:
+ *                       type: boolean
+ *                     iat:
+ *                       type: integer
+ *                     exp:
+ *                       type: integer
+ *       401:
+ *         description: No token provided or invalid/expired token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: false
+ *                 message:
+ *                   type: string
+ *                   example: "Unauthorized: No token provided"
+ */
 app.get("/api/profile", authenticate, (req: Request, res: Response) => {
   res.json({
     success: true,
