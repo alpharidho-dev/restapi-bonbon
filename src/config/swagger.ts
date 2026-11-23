@@ -12,6 +12,12 @@ const options: swaggerJsdoc.Options = {
         url: "http://localhost:3000",
       },
     ],
+    tags: [
+      { name: "Auth", description: "Register dan login" },
+      { name: "Profile", description: "Data user dari JWT" },
+      { name: "Owner", description: "Endpoint khusus role owner" },
+      { name: "CS", description: "Endpoint khusus role cs" },
+    ],
     components: {
       securitySchemes: {
         bearerAuth: {
