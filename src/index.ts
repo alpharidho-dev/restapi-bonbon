@@ -29,7 +29,7 @@ app.get("/", (_req: Request, res: Response) => {
  *     summary: Get the authenticated user's JWT payload
  *     description: >
  *       Endpoint dummy yang dilindungi middleware `authenticate`. Mengembalikan
- *       payload JWT yang sudah didecode (id, is_cs, has_store, iat, exp).
+ *       payload JWT yang sudah didecode (id, roles, iat, exp).
  *     tags:
  *       - Profile
  *     security:
@@ -54,10 +54,11 @@ app.get("/", (_req: Request, res: Response) => {
  *                     id:
  *                       type: string
  *                       format: uuid
- *                     is_cs:
- *                       type: boolean
- *                     has_store:
- *                       type: boolean
+ *                     roles:
+ *                       type: array
+ *                       items:
+ *                         type: string
+ *                       example: ["customer"]
  *                     iat:
  *                       type: integer
  *                     exp:
@@ -77,7 +78,7 @@ app.get("/", (_req: Request, res: Response) => {
  *                   example: "Unauthorized: No token provided"
  */
 app.get("/api/profile", authenticate, (req: Request, res: Response) => {
-  res.json({
+  res.status(200).json({
     success: true,
     message: "Profile fetched successfully",
     data: req.user,
@@ -88,7 +89,7 @@ app.get("/health", async (_req: Request, res: Response) => {
   try {
     const allUsers = await db.select().from(users);
 
-    res.json({
+    res.status(200).json({
       status: "success",
       message: "BonBon API connected to DB",
       totalUsers: allUsers.length,

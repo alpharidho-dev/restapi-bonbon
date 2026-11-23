@@ -1,9 +1,11 @@
+import { relations } from "drizzle-orm";
 import {
   boolean,
   date,
   decimal,
   integer,
   pgTable,
+  primaryKey,
   timestamp,
   uuid,
   varchar,
@@ -15,9 +17,6 @@ export const users = pgTable("users", {
   email: varchar("email", { length: 150 }).notNull().unique(),
   phone: varchar("phone", { length: 20 }).notNull().unique(),
   passwordHash: varchar("password_hash", { length: 255 }).notNull(),
-  hasStore: boolean("has_store").notNull().default(false),
-  isCustomer: boolean("is_customer").notNull().default(true),
-  isCs: boolean("is_cs").notNull().default(false),
   consentNetwork: boolean("consent_network").notNull().default(false),
   isActive: boolean("is_active").notNull().default(true),
   badgeLevel: varchar("badge_level", { length: 20 }),
@@ -27,6 +26,43 @@ export const users = pgTable("users", {
   blockedUntil: timestamp("blocked_until"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+export const roles = pgTable("roles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: varchar("name", { length: 50 }).notNull().unique(),
+});
+
+export const userRoles = pgTable(
+  "user_roles",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    roleId: uuid("role_id")
+      .notNull()
+      .references(() => roles.id, { onDelete: "cascade" }),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.roleId] })],
+);
+
+export const usersRelations = relations(users, ({ many }) => ({
+  userRoles: many(userRoles),
+}));
+
+export const rolesRelations = relations(roles, ({ many }) => ({
+  userRoles: many(userRoles),
+}));
+
+export const userRolesRelations = relations(userRoles, ({ one }) => ({
+  user: one(users, {
+    fields: [userRoles.userId],
+    references: [users.id],
+  }),
+  role: one(roles, {
+    fields: [userRoles.roleId],
+    references: [roles.id],
+  }),
+}));
 
 export const debts = pgTable("debts", {
   id: uuid("id").primaryKey().defaultRandom(),

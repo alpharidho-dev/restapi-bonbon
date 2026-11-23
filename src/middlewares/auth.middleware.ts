@@ -38,7 +38,10 @@ export async function authenticate(
       return;
     }
 
-    req.user = decoded as AuthPayload;
+    req.user = {
+      ...(decoded as AuthPayload),
+      roles: Array.isArray(decoded.roles) ? (decoded.roles as string[]) : [],
+    };
     next();
   } catch (error) {
     res.status(401).json({
