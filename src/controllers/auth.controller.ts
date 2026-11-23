@@ -4,7 +4,7 @@ import jwt from "jsonwebtoken";
 import { eq } from "drizzle-orm";
 import { ZodError } from "zod";
 import { db } from "../config/db";
-import { users } from "../config/schema";
+import { roles, userRoles, users } from "../config/schema";
 import { registerSchema, loginSchema } from "../validations/auth.validation";
 
 type UserRow = typeof users.$inferSelect;
@@ -14,11 +14,19 @@ function toSafeUser(user: UserRow) {
   return safeUser;
 }
 
+async function findRoleNamesByUserId(userId: string): Promise<string[]> {
+  const rows = await db
+    .select({ name: roles.name })
+    .from(userRoles)
+    .innerJoin(roles, eq(userRoles.roleId, roles.id))
+    .where(eq(userRoles.userId, userId));
+
+  return rows.map((row) => row.name);
+}
+
 export async function register(req: Request, res: Response) {
   try {
-    const { name, email, phone, password, hasStore } = registerSchema.parse(
-      req.body,
-    );
+    const { name, email, phone, password } = registerSchema.parse(req.body);
 
     const existing = await db
       .select()
@@ -43,9 +51,30 @@ export async function register(req: Request, res: Response) {
         email,
         phone,
         passwordHash,
-        hasStore: hasStore ?? false,
       })
       .returning();
+
+    const [customerRole] = await db
+      .select({ id: roles.id })
+      .from(roles)
+      .where(eq(roles.name, "customer"))
+      .limit(1);
+
+    if (!customerRole) {
+      // Rollback user creation so we never leave a user without a role.
+      await db.delete(users).where(eq(users.id, newUser.id));
+      console.error("Register failed: role 'customer' is not seeded");
+
+      return res.status(500).json({
+        status: "error",
+        message: "Internal server error",
+      });
+    }
+
+    await db.insert(userRoles).values({
+      userId: newUser.id,
+      roleId: customerRole.id,
+    });
 
     return res.status(201).json({
       status: "success",
@@ -98,8 +127,10 @@ export async function login(req: Request, res: Response) {
       });
     }
 
+    const userRoleNames = await findRoleNamesByUserId(user.id);
+
     const token = jwt.sign(
-      { id: user.id, is_cs: user.isCs, has_store: user.hasStore },
+      { id: user.id, roles: userRoleNames },
       process.env.JWT_SECRET!,
       { expiresIn: "24h" },
     );
@@ -109,7 +140,10 @@ export async function login(req: Request, res: Response) {
       message: "Login successful",
       data: {
         token,
-        user: toSafeUser(user),
+        user: {
+          ...toSafeUser(user),
+          roles: userRoleNames,
+        },
       },
     });
   } catch (error) {

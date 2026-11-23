@@ -2,8 +2,7 @@ import type { JwtPayload } from "jsonwebtoken";
 
 export interface AuthUser {
   id: string;
-  is_cs: boolean;
-  has_store: boolean;
+  roles: string[];
 }
 
 export type AuthPayload = AuthUser & JwtPayload;

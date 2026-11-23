@@ -40,9 +40,6 @@ const router = express.Router();
  *                 type: string
  *                 minLength: 6
  *                 example: rahasia123
- *               hasStore:
- *                 type: boolean
- *                 example: false
  *     responses:
  *       201:
  *         description: User registered successfully
