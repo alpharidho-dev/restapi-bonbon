@@ -5,6 +5,7 @@ import { db } from "./config/db";
 import { users } from "./config/schema";
 import authRoutes from "./routes/auth.routes";
 import { authenticate } from "./middlewares/auth.middleware";
+import { requireRole } from "./middlewares/role.middleware";
 import swaggerUi from "swagger-ui-express";
 import { swaggerSpec } from "./config/swagger";
 
@@ -84,6 +85,108 @@ app.get("/api/profile", authenticate, (req: Request, res: Response) => {
     data: req.user,
   });
 });
+
+/**
+ * @openapi
+ * /api/owner/dashboard:
+ *   get:
+ *     summary: Owner dashboard (testing RBAC)
+ *     description: >
+ *       Endpoint testing yang dilindungi `authenticate` lalu `requireRole("owner")`.
+ *       Mengembalikan 403 jika token valid tetapi user tidak memiliki role owner.
+ *     tags:
+ *       - Owner
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Owner dashboard fetched successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Welcome to Owner Dashboard
+ *       401:
+ *         description: No token provided or invalid/expired token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       403:
+ *         description: User does not have the owner role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+app.get(
+  "/api/owner/dashboard",
+  authenticate,
+  requireRole("owner"),
+  (_req: Request, res: Response) => {
+    res.status(200).json({
+      success: true,
+      message: "Welcome to Owner Dashboard",
+    });
+  },
+);
+
+/**
+ * @openapi
+ * /api/cs/dashboard:
+ *   get:
+ *     summary: Customer Service dashboard (testing RBAC)
+ *     description: >
+ *       Endpoint testing yang dilindungi `authenticate` lalu `requireRole("cs")`.
+ *       Mengembalikan 403 jika token valid tetapi user tidak memiliki role cs.
+ *     tags:
+ *       - CS
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: CS dashboard fetched successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Welcome to CS Dashboard
+ *       401:
+ *         description: No token provided or invalid/expired token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       403:
+ *         description: User does not have the cs role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+app.get(
+  "/api/cs/dashboard",
+  authenticate,
+  requireRole("cs"),
+  (_req: Request, res: Response) => {
+    res.status(200).json({
+      success: true,
+      message: "Welcome to CS Dashboard",
+    });
+  },
+);
 
 app.get("/health", async (_req: Request, res: Response) => {
   try {
