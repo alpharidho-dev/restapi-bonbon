@@ -60,6 +60,7 @@ const options: swaggerJsdoc.Options = {
             amountPaid: { type: "string", example: "0.00" },
             status: { type: "string", example: "MENUNGGU" },
             description: { type: "string", nullable: true },
+            rejectionReason: { type: "string", nullable: true },
             dueDate: { type: "string", format: "date", nullable: true },
             createdAt: { type: "string", format: "date-time" },
           },

@@ -17,4 +17,18 @@ export const createDebtSchema = z.object({
     .optional(),
 });
 
+export const rejectDebtSchema = z.object({
+  rejection_reason: z
+    .string()
+    .trim()
+    .min(5, "Rejection reason must be at least 5 characters")
+    .max(500, "Rejection reason must not exceed 500 characters"),
+});
+
+// Mencegah error Postgres (invalid input syntax for type uuid) saat :id asal-asalan.
+export const debtIdParamSchema = z.object({
+  id: z.string().uuid("Debt ID must be a valid UUID"),
+});
+
 export type CreateDebtInput = z.infer<typeof createDebtSchema>;
+export type RejectDebtInput = z.infer<typeof rejectDebtSchema>;
