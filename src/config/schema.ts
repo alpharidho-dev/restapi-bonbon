@@ -64,6 +64,15 @@ export const userRolesRelations = relations(userRoles, ({ one }) => ({
   }),
 }));
 
+export const stores = pgTable("stores", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  ownerId: uuid("owner_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 150 }).notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export const debts = pgTable("debts", {
   id: uuid("id").primaryKey().defaultRandom(),
   storeId: uuid("store_id").notNull(),
@@ -73,6 +82,7 @@ export const debts = pgTable("debts", {
     .notNull()
     .default("0"),
   status: varchar("status", { length: 50 }).notNull(),
+  description: varchar("description", { length: 255 }),
   dueDate: date("due_date"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

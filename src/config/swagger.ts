@@ -17,6 +17,7 @@ const options: swaggerJsdoc.Options = {
       { name: "Profile", description: "Data user dari JWT" },
       { name: "Owner", description: "Endpoint khusus role owner" },
       { name: "CS", description: "Endpoint khusus role cs" },
+      { name: "Debts", description: "Pembuatan bon oleh customer" },
     ],
     components: {
       securitySchemes: {
@@ -46,6 +47,20 @@ const options: swaggerJsdoc.Options = {
             heirPhone: { type: "string", nullable: true },
             strikeCount: { type: "integer" },
             blockedUntil: { type: "string", format: "date-time", nullable: true },
+            createdAt: { type: "string", format: "date-time" },
+          },
+        },
+        Debt: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            storeId: { type: "string", format: "uuid" },
+            customerId: { type: "string", format: "uuid" },
+            amount: { type: "string", example: "150000.00" },
+            amountPaid: { type: "string", example: "0.00" },
+            status: { type: "string", example: "MENUNGGU" },
+            description: { type: "string", nullable: true },
+            dueDate: { type: "string", format: "date", nullable: true },
             createdAt: { type: "string", format: "date-time" },
           },
         },
