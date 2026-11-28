@@ -1,5 +1,10 @@
 import express from "express";
-import { createDebt } from "../controllers/debt.controller";
+import {
+  approveDebt,
+  createDebt,
+  getOwnerDebts,
+  rejectDebt,
+} from "../controllers/debt.controller";
 import { authenticate } from "../middlewares/auth.middleware";
 import { requireRole } from "../middlewares/role.middleware";
 
@@ -94,5 +99,212 @@ const router = express.Router();
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.post("/", authenticate, requireRole("customer"), createDebt);
+
+/**
+ * @openapi
+ * /api/debts/owner/inbox:
+ *   get:
+ *     summary: List pending debts for the authenticated owner
+ *     description: >
+ *       Mengembalikan semua bon berstatus `MENUNGGU` pada toko milik owner yang
+ *       login. Multi-tenant isolation: owner tidak bisa melihat bon dari toko
+ *       lain. Hanya role `owner` yang diizinkan.
+ *     tags:
+ *       - Debts
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Pending debts fetched successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: string
+ *                   example: success
+ *                 message:
+ *                   type: string
+ *                   example: Bon menunggu persetujuan berhasil diambil
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/Debt'
+ *       401:
+ *         description: No token provided or invalid/expired token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       403:
+ *         description: User does not have the owner role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.get("/owner/inbox", authenticate, requireRole("owner"), getOwnerDebts);
+
+/**
+ * @openapi
+ * /api/debts/{id}/approve:
+ *   patch:
+ *     summary: Approve a pending debt
+ *     description: >
+ *       Mengubah status bon dari `MENUNGGU` menjadi `DISETUJUI`. Bon hanya bisa
+ *       diubah oleh owner pemilik toko terkait; bon milik toko lain dijawab 404
+ *       agar keberadaannya tidak bocor. Hanya role `owner` yang diizinkan.
+ *     tags:
+ *       - Debts
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+ *     responses:
+ *       200:
+ *         description: Debt approved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: string
+ *                   example: success
+ *                 message:
+ *                   type: string
+ *                   example: Bon berhasil disetujui
+ *                 data:
+ *                   $ref: '#/components/schemas/Debt'
+ *       400:
+ *         description: Invalid debt ID or debt already processed
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       401:
+ *         description: No token provided or invalid/expired token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       403:
+ *         description: User does not have the owner role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       404:
+ *         description: Debt not found or not owned by this owner
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.patch("/:id/approve", authenticate, requireRole("owner"), approveDebt);
+
+/**
+ * @openapi
+ * /api/debts/{id}/reject:
+ *   patch:
+ *     summary: Reject a pending debt with a reason
+ *     description: >
+ *       Mengubah status bon dari `MENUNGGU` menjadi `DITOLAK` dan menyimpan
+ *       `rejection_reason`. Bon hanya bisa diubah oleh owner pemilik toko
+ *       terkait; bon milik toko lain dijawab 404. Hanya role `owner` yang
+ *       diizinkan.
+ *     tags:
+ *       - Debts
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - rejection_reason
+ *             properties:
+ *               rejection_reason:
+ *                 type: string
+ *                 minLength: 5
+ *                 maxLength: 500
+ *                 example: Data pelanggan tidak lengkap
+ *     responses:
+ *       200:
+ *         description: Debt rejected successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: string
+ *                   example: success
+ *                 message:
+ *                   type: string
+ *                   example: Bon berhasil ditolak
+ *                 data:
+ *                   $ref: '#/components/schemas/Debt'
+ *       400:
+ *         description: Validation failed, invalid debt ID, or debt already processed
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       401:
+ *         description: No token provided or invalid/expired token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       403:
+ *         description: User does not have the owner role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       404:
+ *         description: Debt not found or not owned by this owner
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.patch("/:id/reject", authenticate, requireRole("owner"), rejectDebt);
 
 export default router;
