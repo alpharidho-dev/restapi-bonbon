@@ -7,6 +7,7 @@ import authRoutes from "./routes/auth.routes";
 import debtRoutes from "./routes/debt.routes";
 import csRoutes from "./routes/cs.routes";
 import disputeRoutes, { csRouter as csDisputeRoutes } from "./routes/dispute.routes";
+import notificationRoutes from "./routes/notification.routes";
 import storeRoutes from "./routes/store.routes";
 import userRoutes from "./routes/user.routes";
 import uploadRoutes from "./routes/upload.routes";
@@ -30,6 +31,7 @@ app.use("/api/cs", csRoutes);
 app.use("/api/stores", storeRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/upload", uploadRoutes);
+app.use("/api/notifications", notificationRoutes);
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 app.get("/", (_req: Request, res: Response) => {

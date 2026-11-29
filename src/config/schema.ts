@@ -119,6 +119,17 @@ export const disputes = pgTable("disputes", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 
+// Notifikasi per user (mis. hasil verifikasi, banding, atau suspend). Tabel ini
+// sudah ada di database; is_read nullable dengan default false.
+export const notifications = pgTable("notifications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull(),
+  title: varchar("title", { length: 100 }).notNull(),
+  message: text("message").notNull(),
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
 // Jejak aksi CS terhadap akun user. Tabel ini sudah ada di database; constraint
 // action_type hanya mengizinkan SUSPEND, REACTIVATE, dan WARN.
 export const accountActions = pgTable("account_actions", {

@@ -5,6 +5,7 @@ import {
   claimPayment,
   confirmReceived,
   createDebt,
+  getDebtEvents,
   getOwnerDebts,
   rejectDebt,
   verifyPayment,
@@ -669,5 +670,78 @@ router.patch("/:id/verify", authenticate, requireRole("owner"), verifyPayment);
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.post("/:id/partial", authenticate, requireRole("owner"), addPartialPayment);
+
+/**
+ * @openapi
+ * /api/debts/{id}/events:
+ *   get:
+ *     summary: Get audit trail (debt events) of a debt
+ *     description: >-
+ *       Mengambil seluruh baris `debt_events` untuk satu bon, diurutkan dari yang
+ *       paling lama (kronologis). Boleh diakses CS, customer pemilik bon, dan
+ *       owner pemilik toko. Pengguna lain dijawab 403 dan bon yang tidak ada
+ *       dijawab 404.
+ *     tags:
+ *       - Debts
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: ID bon
+ *     responses:
+ *       200:
+ *         description: Debt events fetched successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: string
+ *                   example: success
+ *                 message:
+ *                   type: string
+ *                   example: Riwayat bon berhasil diambil
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/DebtEvent'
+ *       400:
+ *         description: Invalid debt ID
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       401:
+ *         description: No token provided or invalid/expired token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       403:
+ *         description: User is not CS nor a party of the debt
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       404:
+ *         description: Debt not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.get("/:id/events", authenticate, getDebtEvents);
 
 export default router;

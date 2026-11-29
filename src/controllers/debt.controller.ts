@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { ZodError } from "zod";
 import { db } from "../config/db";
 import { debtEvents, debts, stores } from "../config/schema";
@@ -643,6 +643,80 @@ export async function addPartialPayment(req: Request, res: Response) {
     }
 
     console.error("Add partial payment failed:", error);
+    return res.status(500).json({
+      status: "error",
+      message: "Internal server error",
+    });
+  }
+}
+
+export async function getDebtEvents(req: Request, res: Response) {
+  try {
+    const { id: debtId } = debtIdParamSchema.parse(req.params);
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({
+        status: "error",
+        message: "Unauthorized: Authentication required",
+      });
+    }
+
+    // CS boleh melihat semua riwayat bon untuk investigasi. Selain CS, hanya
+    // customer pemilik bon dan owner pemilik tokonya yang boleh melihat.
+    const isCs = (req.user?.roles ?? []).includes("cs");
+
+    const [debt] = await db
+      .select({
+        id: debts.id,
+        customerId: debts.customerId,
+        ownerId: stores.ownerId,
+      })
+      .from(debts)
+      .innerJoin(stores, eq(debts.storeId, stores.id))
+      .where(eq(debts.id, debtId))
+      .limit(1);
+
+    if (!debt) {
+      return res.status(404).json({
+        status: "error",
+        message: "Bon tidak ditemukan",
+      });
+    }
+
+    if (!isCs && debt.customerId !== userId && debt.ownerId !== userId) {
+      return res.status(403).json({
+        status: "error",
+        message:
+          "Forbidden: You do not have permission to access this resource",
+      });
+    }
+
+    // Audit trail dibaca dari yang paling lama agar urutannya sesuai kronologi.
+    const events = await db
+      .select()
+      .from(debtEvents)
+      .where(eq(debtEvents.debtId, debtId))
+      .orderBy(asc(debtEvents.createdAt));
+
+    return res.status(200).json({
+      status: "success",
+      message: "Riwayat bon berhasil diambil",
+      data: events,
+    });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return res.status(400).json({
+        status: "error",
+        message: "Validation failed",
+        errors: error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
+    }
+
+    console.error("Get debt events failed:", error);
     return res.status(500).json({
       status: "error",
       message: "Internal server error",
