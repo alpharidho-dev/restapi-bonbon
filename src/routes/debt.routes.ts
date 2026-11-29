@@ -1,6 +1,7 @@
 import express from "express";
 import {
   approveDebt,
+  claimPayment,
   confirmReceived,
   createDebt,
   getOwnerDebts,
@@ -383,5 +384,104 @@ router.patch("/:id/reject", authenticate, requireRole("owner"), rejectDebt);
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.patch("/:id/confirm", authenticate, requireRole("customer"), confirmReceived);
+
+/**
+ * @openapi
+ * /api/debts/{id}/claim:
+ *   patch:
+ *     summary: Claim that an active debt has been paid
+ *     description: >
+ *       Mengubah status bon dari `AKTIF` menjadi `VERIFIKASI` dan menyimpan
+ *       `proof_image_url` bukti pembayaran. Bon hanya bisa diklaim oleh
+ *       customer pemilik bon; bon milik customer lain dijawab 404 agar
+ *       keberadaannya tidak bocor. Bon yang statusnya bukan `AKTIF` dijawab
+ *       400. Update bersifat atomik (WHERE status = `AKTIF`), sehingga klaim
+ *       ganda tidak bisa menimpa status lain. Hanya role `customer` yang
+ *       diizinkan.
+ *     tags:
+ *       - Debts
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - payment_method
+ *               - proof_image_url
+ *             properties:
+ *               payment_method:
+ *                 type: string
+ *                 enum:
+ *                   - TRANSFER
+ *                   - CASH
+ *                 example: TRANSFER
+ *               proof_image_url:
+ *                 type: string
+ *                 format: uri
+ *                 maxLength: 255
+ *                 example: https://res.cloudinary.com/daqds0h2k/image/upload/bonbon/bukti.png
+ *               note:
+ *                 type: string
+ *                 maxLength: 255
+ *                 example: Transfer via BCA a/n Budi
+ *     responses:
+ *       200:
+ *         description: Payment claim submitted successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: string
+ *                   example: success
+ *                 message:
+ *                   type: string
+ *                   example: Klaim pembayaran berhasil dikirim, menunggu verifikasi
+ *                 data:
+ *                   $ref: '#/components/schemas/Debt'
+ *       400:
+ *         description: Validation failed, invalid debt ID, or debt not in AKTIF status
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       401:
+ *         description: No token provided or invalid/expired token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       403:
+ *         description: User does not have the customer role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       404:
+ *         description: Debt not found or not owned by this customer
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.patch("/:id/claim", authenticate, requireRole("customer"), claimPayment);
 
 export default router;
