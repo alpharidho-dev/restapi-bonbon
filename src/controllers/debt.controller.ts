@@ -275,3 +275,69 @@ export async function rejectDebt(req: Request, res: Response) {
     });
   }
 }
+
+export async function confirmReceived(req: Request, res: Response) {
+  try {
+    const { id: debtId } = debtIdParamSchema.parse(req.params);
+    const customerId = req.user?.id;
+
+    if (!customerId) {
+      return res.status(401).json({
+        status: "error",
+        message: "Unauthorized: Authentication required",
+      });
+    }
+
+    // Kepemilikan bon: bon milik customer lain dijawab 404 agar tidak bocor.
+    const [debt] = await db
+      .select({ id: debts.id })
+      .from(debts)
+      .where(and(eq(debts.id, debtId), eq(debts.customerId, customerId)))
+      .limit(1);
+
+    if (!debt) {
+      return res.status(404).json({
+        status: "error",
+        message: "Bon tidak ditemukan",
+      });
+    }
+
+    // Atomic update: status DISETUJUI ikut jadi kondisi UPDATE agar konfirmasi
+    // ganda (double click / request paralel) tidak bisa menimpa status lain.
+    const [updatedDebt] = await db
+      .update(debts)
+      .set({ status: "AKTIF", updatedAt: new Date() })
+      .where(and(eq(debts.id, debtId), eq(debts.status, "DISETUJUI")))
+      .returning();
+
+    if (!updatedDebt) {
+      return res.status(400).json({
+        status: "error",
+        message: "Bon tidak dalam status DISETUJUI",
+      });
+    }
+
+    return res.status(200).json({
+      status: "success",
+      message: "Barang berhasil dikonfirmasi diterima",
+      data: updatedDebt,
+    });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return res.status(400).json({
+        status: "error",
+        message: "Validation failed",
+        errors: error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
+    }
+
+    console.error("Confirm received failed:", error);
+    return res.status(500).json({
+      status: "error",
+      message: "Internal server error",
+    });
+  }
+}
