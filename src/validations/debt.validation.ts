@@ -1,7 +1,11 @@
 import { z } from "zod";
 
 export const createDebtSchema = z.object({
-  storeId: z.string().trim().uuid("Store ID must be a valid UUID"),
+  qrCodeToken: z
+    .string()
+    .trim()
+    .min(1, "QR code token is required")
+    .max(100, "QR code token must not exceed 100 characters"),
   amount: z
     .number()
     .min(1, "Amount must be at least 1")
@@ -11,9 +15,8 @@ export const createDebtSchema = z.object({
     .trim()
     .max(255, "Description must not exceed 255 characters")
     .optional(),
-  dueDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Due date must use YYYY-MM-DD format")
+  dueDate: z.iso
+    .date("Format must be YYYY-MM-DD and a valid date")
     .optional(),
 });
 

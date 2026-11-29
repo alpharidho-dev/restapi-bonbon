@@ -70,6 +70,7 @@ export const stores = pgTable("stores", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 150 }).notNull(),
+  qrCodeToken: varchar("qr_code_token", { length: 100 }).notNull().unique(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -85,5 +86,7 @@ export const debts = pgTable("debts", {
   description: varchar("description", { length: 255 }),
   rejectionReason: varchar("rejection_reason", { length: 500 }),
   dueDate: date("due_date"),
+  proofImageUrl: varchar("proof_image_url", { length: 255 }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
