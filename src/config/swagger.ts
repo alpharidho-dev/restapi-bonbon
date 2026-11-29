@@ -18,6 +18,7 @@ const options: swaggerJsdoc.Options = {
       { name: "Owner", description: "Endpoint khusus role owner" },
       { name: "CS", description: "Endpoint khusus role cs" },
       { name: "Debts", description: "Pembuatan bon oleh customer" },
+      { name: "Upload", description: "Upload gambar ke Cloudinary" },
     ],
     components: {
       securitySchemes: {
