@@ -1,13 +1,15 @@
 import { Request, Response } from "express";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { ZodError } from "zod";
 import { db } from "../config/db";
-import { debts, stores } from "../config/schema";
+import { debtEvents, debts, stores } from "../config/schema";
 import {
   claimPaymentSchema,
   createDebtSchema,
   debtIdParamSchema,
+  partialPaymentSchema,
   rejectDebtSchema,
+  verifyPaymentSchema,
 } from "../validations/debt.validation";
 
 export async function createDebt(req: Request, res: Response) {
@@ -417,6 +419,230 @@ export async function claimPayment(req: Request, res: Response) {
     }
 
     console.error("Claim payment failed:", error);
+    return res.status(500).json({
+      status: "error",
+      message: "Internal server error",
+    });
+  }
+}
+
+export async function verifyPayment(req: Request, res: Response) {
+  try {
+    const { id: debtId } = debtIdParamSchema.parse(req.params);
+    const { action, reason } = verifyPaymentSchema.parse(req.body);
+    const ownerId = req.user?.id;
+
+    if (!ownerId) {
+      return res.status(401).json({
+        status: "error",
+        message: "Unauthorized: Authentication required",
+      });
+    }
+
+    // Multi-tenant isolation: bon hanya boleh diverifikasi owner pemilik tokonya.
+    const [debt] = await db
+      .select({
+        id: debts.id,
+        status: debts.status,
+        proofImageUrl: debts.proofImageUrl,
+      })
+      .from(debts)
+      .innerJoin(stores, eq(debts.storeId, stores.id))
+      .where(and(eq(debts.id, debtId), eq(stores.ownerId, ownerId)))
+      .limit(1);
+
+    if (!debt) {
+      return res.status(404).json({
+        status: "error",
+        message: "Bon tidak ditemukan",
+      });
+    }
+
+    if (debt.status !== "VERIFIKASI") {
+      return res.status(400).json({
+        status: "error",
+        message: "Bon tidak dalam status VERIFIKASI",
+      });
+    }
+
+    // Update + pencatatan event dibungkus satu transaksi agar status bon dan
+    // riwayatnya tidak pernah berbeda.
+    const updatedDebt = await db.transaction(async (tx) => {
+      // Kondisi VERIFIKASI diulang di WHERE agar dua verifikasi paralel tidak
+      // sama-sama lolos (atomic conditional update).
+      const [updated] = await tx
+        .update(debts)
+        .set(
+          action === "APPROVE"
+            ? {
+                status: "LUNAS",
+                // amountPaid = amount, dihitung di database agar tidak ada race
+                // antara baca-then-tulis dari aplikasi.
+                amountPaid: sql`${debts.amount}`,
+                updatedAt: new Date(),
+              }
+            : {
+                status: "AKTIF",
+                // Bukti lama dibuang supaya customer mengunggah bukti baru.
+                proofImageUrl: null,
+                updatedAt: new Date(),
+              },
+        )
+        .where(and(eq(debts.id, debtId), eq(debts.status, "VERIFIKASI")))
+        .returning();
+
+      if (!updated) {
+        return null;
+      }
+
+      await tx.insert(debtEvents).values({
+        debtId,
+        eventType:
+          action === "APPROVE" ? "PAYMENT_APPROVED" : "PAYMENT_REJECTED",
+        // Alasan penolakan disimpan di event, bukan di `debts.rejection_reason`
+        // yang khusus untuk penolakan bon.
+        note: action === "REJECT" ? (reason ?? null) : null,
+        // Simpan bukti yang diverifikasi; pada REJECT nilai ini sudah dikosongkan
+        // di tabel debts, jadi ambil dari hasil SELECT di atas.
+        proofImageUrl: debt.proofImageUrl,
+        createdBy: ownerId,
+      });
+
+      return updated;
+    });
+
+    if (!updatedDebt) {
+      return res.status(400).json({
+        status: "error",
+        message: "Bon tidak dalam status VERIFIKASI",
+      });
+    }
+
+    return res.status(200).json({
+      status: "success",
+      message:
+        action === "APPROVE"
+          ? "Pembayaran berhasil diverifikasi, bon lunas"
+          : "Klaim pembayaran ditolak, bon kembali aktif",
+      data: updatedDebt,
+    });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return res.status(400).json({
+        status: "error",
+        message: "Validation failed",
+        errors: error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
+    }
+
+    console.error("Verify payment failed:", error);
+    return res.status(500).json({
+      status: "error",
+      message: "Internal server error",
+    });
+  }
+}
+
+export async function addPartialPayment(req: Request, res: Response) {
+  try {
+    const { id: debtId } = debtIdParamSchema.parse(req.params);
+    const { amount, note } = partialPaymentSchema.parse(req.body);
+    const ownerId = req.user?.id;
+
+    if (!ownerId) {
+      return res.status(401).json({
+        status: "error",
+        message: "Unauthorized: Authentication required",
+      });
+    }
+
+    const [debt] = await db
+      .select({ id: debts.id, status: debts.status })
+      .from(debts)
+      .innerJoin(stores, eq(debts.storeId, stores.id))
+      .where(and(eq(debts.id, debtId), eq(stores.ownerId, ownerId)))
+      .limit(1);
+
+    if (!debt) {
+      return res.status(404).json({
+        status: "error",
+        message: "Bon tidak ditemukan",
+      });
+    }
+
+    // Cicilan hanya masuk akal untuk bon yang sedang berjalan; bon LUNAS tidak
+    // boleh ditambah lagi.
+    if (debt.status !== "AKTIF") {
+      return res.status(400).json({
+        status: "error",
+        message: "Bon tidak dalam status AKTIF",
+      });
+    }
+
+    // Penanda nominal ikut ditulis di `note` karena debt_events belum punya
+    // kolom amount (menambah kolom butuh izin DDL).
+    const eventNote = note
+      ? `Pembayaran ${amount}: ${note}`
+      : `Pembayaran ${amount}`;
+
+    const updatedDebt = await db.transaction(async (tx) => {
+      // SUM dan penentuan LUNAS dikerjakan dalam satu statement agar dua cicilan
+      // paralel tidak saling menimpa (read-modify-write dari aplikasi dihindari).
+      const [updated] = await tx
+        .update(debts)
+        .set({
+          amountPaid: sql`${debts.amountPaid} + ${amount}::numeric`,
+          status: sql`CASE WHEN ${debts.amountPaid} + ${amount}::numeric >= ${debts.amount} THEN 'LUNAS' ELSE ${debts.status} END`,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(debts.id, debtId), eq(debts.status, "AKTIF")))
+        .returning();
+
+      if (!updated) {
+        return null;
+      }
+
+      await tx.insert(debtEvents).values({
+        debtId,
+        eventType: "PARTIAL_PAYMENT",
+        note: eventNote,
+        createdBy: ownerId,
+      });
+
+      return updated;
+    });
+
+    if (!updatedDebt) {
+      return res.status(400).json({
+        status: "error",
+        message: "Bon tidak dalam status AKTIF",
+      });
+    }
+
+    return res.status(200).json({
+      status: "success",
+      message:
+        updatedDebt.status === "LUNAS"
+          ? "Pembayaran sebagian dicatat, bon lunas"
+          : "Pembayaran sebagian berhasil dicatat",
+      data: updatedDebt,
+    });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return res.status(400).json({
+        status: "error",
+        message: "Validation failed",
+        errors: error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
+    }
+
+    console.error("Add partial payment failed:", error);
     return res.status(500).json({
       status: "error",
       message: "Internal server error",

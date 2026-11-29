@@ -6,6 +6,7 @@ import {
   integer,
   pgTable,
   primaryKey,
+  text,
   timestamp,
   uuid,
   varchar,
@@ -91,4 +92,16 @@ export const debts = pgTable("debts", {
   note: varchar("note", { length: 255 }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Riwayat aksi pada sebuah bon (klaim, verifikasi, cicilan). Tabel ini sudah ada
+// di database; kolom dibuat nullable mengikuti kondisi sebenarnya.
+export const debtEvents = pgTable("debt_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  debtId: uuid("debt_id").notNull(),
+  eventType: varchar("event_type", { length: 50 }).notNull(),
+  note: text("note"),
+  proofImageUrl: varchar("proof_image_url", { length: 255 }),
+  createdBy: uuid("created_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });

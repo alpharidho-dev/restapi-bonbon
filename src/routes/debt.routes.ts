@@ -1,11 +1,13 @@
 import express from "express";
 import {
+  addPartialPayment,
   approveDebt,
   claimPayment,
   confirmReceived,
   createDebt,
   getOwnerDebts,
   rejectDebt,
+  verifyPayment,
 } from "../controllers/debt.controller";
 import { authenticate } from "../middlewares/auth.middleware";
 import { requireRole } from "../middlewares/role.middleware";
@@ -483,5 +485,189 @@ router.patch("/:id/confirm", authenticate, requireRole("customer"), confirmRecei
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.patch("/:id/claim", authenticate, requireRole("customer"), claimPayment);
+
+/**
+ * @openapi
+ * /api/debts/{id}/verify:
+ *   patch:
+ *     summary: Verify (approve or reject) a customer's payment claim
+ *     description: >-
+ *       Memproses bon berstatus `VERIFIKASI`. `APPROVE` mengubah status menjadi
+ *       `LUNAS` dan menyetel `amountPaid` sama dengan `amount`. `REJECT`
+ *       mengembalikan status ke `AKTIF` dan mengosongkan `proofImageUrl`
+ *       sehingga customer harus mengunggah bukti baru; `reason` wajib diisi.
+ *       Update bersifat atomik (WHERE status = `VERIFIKASI`) dan mencatat
+ *       `debt_events` (`PAYMENT_APPROVED` / `PAYMENT_REJECTED`) dalam transaksi
+ *       yang sama. Bon milik toko lain dijawab 404. Hanya role `owner`.
+ *     tags:
+ *       - Debts
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - action
+ *             properties:
+ *               action:
+ *                 type: string
+ *                 enum:
+ *                   - APPROVE
+ *                   - REJECT
+ *                 example: APPROVE
+ *               reason:
+ *                 type: string
+ *                 maxLength: 500
+ *                 description: Wajib diisi bila action REJECT
+ *                 example: Bukti transfer tidak terbaca
+ *     responses:
+ *       200:
+ *         description: Payment verified successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: string
+ *                   example: success
+ *                 message:
+ *                   type: string
+ *                   example: Pembayaran berhasil diverifikasi, bon lunas
+ *                 data:
+ *                   $ref: '#/components/schemas/Debt'
+ *       400:
+ *         description: Validation failed, invalid debt ID, or debt not in VERIFIKASI status
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       401:
+ *         description: No token provided or invalid/expired token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       403:
+ *         description: User does not have the owner role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       404:
+ *         description: Debt not found or not owned by this owner
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.patch("/:id/verify", authenticate, requireRole("owner"), verifyPayment);
+
+/**
+ * @openapi
+ * /api/debts/{id}/partial:
+ *   post:
+ *     summary: Record a partial (installment) payment for an active debt
+ *     description: >-
+ *       Menambahkan `amount` ke `amount_paid` sebuah bon berstatus `AKTIF`. Bila
+ *       total `amount_paid` mencapai atau melewati `amount`, status bon otomatis
+ *       menjadi `LUNAS`. Penjumlahan dan penentuan status dilakukan dalam satu
+ *       statement SQL (atomic), lalu aksi dicatat ke `debt_events` dengan tipe
+ *       `PARTIAL_PAYMENT` dalam transaksi yang sama. Bon milik toko lain
+ *       dijawab 404. Hanya role `owner`.
+ *     tags:
+ *       - Debts
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - amount
+ *             properties:
+ *               amount:
+ *                 type: number
+ *                 minimum: 1
+ *                 example: 50000
+ *               note:
+ *                 type: string
+ *                 maxLength: 255
+ *                 example: Cicilan pertama tunai
+ *     responses:
+ *       200:
+ *         description: Partial payment recorded successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: string
+ *                   example: success
+ *                 message:
+ *                   type: string
+ *                   example: Pembayaran sebagian berhasil dicatat
+ *                 data:
+ *                   $ref: '#/components/schemas/Debt'
+ *       400:
+ *         description: Validation failed, invalid debt ID, or debt not in AKTIF status
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       401:
+ *         description: No token provided or invalid/expired token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       403:
+ *         description: User does not have the owner role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       404:
+ *         description: Debt not found or not owned by this owner
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.post("/:id/partial", authenticate, requireRole("owner"), addPartialPayment);
 
 export default router;
