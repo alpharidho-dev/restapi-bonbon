@@ -16,8 +16,9 @@ const router = express.Router();
  *   post:
  *     summary: Create a new debt (bon) as a customer
  *     description: >
- *       Membuat bon baru dengan status `MENUNGGU`. Hanya role `customer` yang
- *       diizinkan. Endpoint menolak (400) bila `storeId` milik toko milik
+ *       Membuat bon baru dengan status `MENUNGGU`. Toko di-resolve dari
+ *       `qrCodeToken` (bukan `storeId` mentah). Hanya role `customer` yang
+ *       diizinkan. Endpoint menolak (400) bila token QR menunjuk ke toko milik
  *       customer itu sendiri (anti-self-dealing). Field divalidasi dengan Zod
  *       `createDebtSchema`.
  *     tags:
@@ -31,13 +32,14 @@ const router = express.Router();
  *           schema:
  *             type: object
  *             required:
- *               - storeId
+ *               - qrCodeToken
  *               - amount
  *             properties:
- *               storeId:
+ *               qrCodeToken:
  *                 type: string
- *                 format: uuid
- *                 example: 3f1b6f0a-9c1e-4f7a-b2d4-1a2b3c4d5e6f
+ *                 maxLength: 100
+ *                 example: 3f1b6f0a9c1e4f7ab2d41a2b3c4d5e6f
+ *                 description: Token QR unik milik toko tujuan bon
  *               amount:
  *                 type: number
  *                 minimum: 1
@@ -51,6 +53,7 @@ const router = express.Router();
  *                 type: string
  *                 format: date
  *                 example: "2026-12-31"
+ *                 description: Harus tanggal kalender valid berformat YYYY-MM-DD
  *     responses:
  *       201:
  *         description: Debt created successfully

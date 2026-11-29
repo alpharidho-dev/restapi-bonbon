@@ -62,7 +62,9 @@ const options: swaggerJsdoc.Options = {
             description: { type: "string", nullable: true },
             rejectionReason: { type: "string", nullable: true },
             dueDate: { type: "string", format: "date", nullable: true },
+            proofImageUrl: { type: "string", nullable: true },
             createdAt: { type: "string", format: "date-time" },
+            updatedAt: { type: "string", format: "date-time" },
           },
         },
         ErrorResponse: {

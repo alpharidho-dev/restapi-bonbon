@@ -27,11 +27,14 @@ async function findRoleNamesByUserId(userId: string): Promise<string[]> {
 export async function register(req: Request, res: Response) {
   try {
     const { name, email, phone, password } = registerSchema.parse(req.body);
+    // Email disimpan & di-query dalam bentuk lowercase agar tidak ada duplikat
+    // yang hanya berbeda kapitalisasi (mis. A@mail.com vs a@mail.com).
+    const normalizedEmail = email.toLowerCase();
 
     const existing = await db
       .select()
       .from(users)
-      .where(eq(users.email, email))
+      .where(eq(users.email, normalizedEmail))
       .limit(1);
 
     if (existing.length > 0) {
@@ -42,13 +45,13 @@ export async function register(req: Request, res: Response) {
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
-    const finalName = name ?? email.split("@")[0];
+    const finalName = name ?? normalizedEmail.split("@")[0];
 
     const [newUser] = await db
       .insert(users)
       .values({
         name: finalName,
-        email,
+        email: normalizedEmail,
         phone,
         passwordHash,
       })
@@ -93,6 +96,15 @@ export async function register(req: Request, res: Response) {
       });
     }
 
+    // 23505 = Postgres unique_violation. Bisa terjadi saat dua request register
+    // paralel lolos pengecekan "existing" di atas, baik pada email maupun phone.
+    if ((error as { code?: string }).code === "23505") {
+      return res.status(409).json({
+        status: "error",
+        message: "Email atau No HP sudah terdaftar",
+      });
+    }
+
     console.error("Register failed:", error);
     return res.status(500).json({
       status: "error",
@@ -104,11 +116,13 @@ export async function register(req: Request, res: Response) {
 export async function login(req: Request, res: Response) {
   try {
     const { email, password } = loginSchema.parse(req.body);
+    // Samakan dengan bentuk penyimpanan di register agar login tetap cocok.
+    const normalizedEmail = email.toLowerCase();
 
     const [user] = await db
       .select()
       .from(users)
-      .where(eq(users.email, email))
+      .where(eq(users.email, normalizedEmail))
       .limit(1);
 
     if (!user) {

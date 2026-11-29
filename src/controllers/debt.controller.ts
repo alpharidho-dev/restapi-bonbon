@@ -11,9 +11,8 @@ import {
 
 export async function createDebt(req: Request, res: Response) {
   try {
-    const { storeId, amount, description, dueDate } = createDebtSchema.parse(
-      req.body,
-    );
+    const { qrCodeToken, amount, description, dueDate } =
+      createDebtSchema.parse(req.body);
 
     const customerId = req.user?.id;
 
@@ -24,10 +23,11 @@ export async function createDebt(req: Request, res: Response) {
       });
     }
 
+    // Toko di-resolve dari QR code token yang dikirim, bukan dari storeId mentah.
     const [store] = await db
       .select({ id: stores.id, ownerId: stores.ownerId })
       .from(stores)
-      .where(eq(stores.id, storeId))
+      .where(eq(stores.qrCodeToken, qrCodeToken))
       .limit(1);
 
     if (!store) {
@@ -48,7 +48,7 @@ export async function createDebt(req: Request, res: Response) {
     const [newDebt] = await db
       .insert(debts)
       .values({
-        storeId,
+        storeId: store.id,
         customerId,
         amount: amount.toString(),
         status: "MENUNGGU",
@@ -154,7 +154,7 @@ export async function approveDebt(req: Request, res: Response) {
 
     // Multi-tenant isolation: bon hanya boleh disentuh bila tokonya milik owner ini.
     const [debt] = await db
-      .select({ id: debts.id, status: debts.status })
+      .select({ id: debts.id })
       .from(debts)
       .innerJoin(stores, eq(debts.storeId, stores.id))
       .where(and(eq(debts.id, debtId), eq(stores.ownerId, ownerId)))
@@ -167,18 +167,20 @@ export async function approveDebt(req: Request, res: Response) {
       });
     }
 
-    if (debt.status !== "MENUNGGU") {
-      return res.status(400).json({
-        status: "error",
-        message: `Bon sudah diproses dengan status ${debt.status}`,
-      });
-    }
-
+    // Status MENUNGGU ikut jadi kondisi UPDATE: ini yang menutup race condition
+    // bila dua owner/request memproses bon yang sama secara bersamaan.
     const [updatedDebt] = await db
       .update(debts)
-      .set({ status: "DISETUJUI" })
-      .where(eq(debts.id, debtId))
+      .set({ status: "DISETUJUI", updatedAt: new Date() })
+      .where(and(eq(debts.id, debtId), eq(debts.status, "MENUNGGU")))
       .returning();
+
+    if (!updatedDebt) {
+      return res.status(400).json({
+        status: "error",
+        message: "Bon sudah diproses",
+      });
+    }
 
     return res.status(200).json({
       status: "success",
@@ -219,7 +221,7 @@ export async function rejectDebt(req: Request, res: Response) {
     }
 
     const [debt] = await db
-      .select({ id: debts.id, status: debts.status })
+      .select({ id: debts.id })
       .from(debts)
       .innerJoin(stores, eq(debts.storeId, stores.id))
       .where(and(eq(debts.id, debtId), eq(stores.ownerId, ownerId)))
@@ -232,18 +234,22 @@ export async function rejectDebt(req: Request, res: Response) {
       });
     }
 
-    if (debt.status !== "MENUNGGU") {
-      return res.status(400).json({
-        status: "error",
-        message: `Bon sudah diproses dengan status ${debt.status}`,
-      });
-    }
-
     const [updatedDebt] = await db
       .update(debts)
-      .set({ status: "DITOLAK", rejectionReason: rejection_reason })
-      .where(eq(debts.id, debtId))
+      .set({
+        status: "DITOLAK",
+        rejectionReason: rejection_reason,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(debts.id, debtId), eq(debts.status, "MENUNGGU")))
       .returning();
+
+    if (!updatedDebt) {
+      return res.status(400).json({
+        status: "error",
+        message: "Bon sudah diproses",
+      });
+    }
 
     return res.status(200).json({
       status: "success",
