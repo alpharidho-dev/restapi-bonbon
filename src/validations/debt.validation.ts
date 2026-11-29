@@ -44,6 +44,38 @@ export const claimPaymentSchema = z.object({
     .optional(),
 });
 
+export const verifyPaymentSchema = z
+  .object({
+    action: z.enum(["APPROVE", "REJECT"], {
+      message: "Action must be APPROVE or REJECT",
+    }),
+    reason: z
+      .string()
+      .trim()
+      .max(500, "Reason must not exceed 500 characters")
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    // Alasan hanya berguna saat klaim ditolak, tetapi wajib diisi di kasus itu
+    // agar customer tahu kenapa bukti pembayarannya tidak sah.
+    if (data.action === "REJECT" && !data.reason) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["reason"],
+        message: "Reason is required when action is REJECT",
+      });
+    }
+  });
+
+export const partialPaymentSchema = z.object({
+  amount: z.number().min(1, "Amount must be at least 1"),
+  note: z
+    .string()
+    .trim()
+    .max(255, "Note must not exceed 255 characters")
+    .optional(),
+});
+
 // Mencegah error Postgres (invalid input syntax for type uuid) saat :id asal-asalan.
 export const debtIdParamSchema = z.object({
   id: z.string().uuid("Debt ID must be a valid UUID"),
@@ -52,3 +84,5 @@ export const debtIdParamSchema = z.object({
 export type CreateDebtInput = z.infer<typeof createDebtSchema>;
 export type RejectDebtInput = z.infer<typeof rejectDebtSchema>;
 export type ClaimPaymentInput = z.infer<typeof claimPaymentSchema>;
+export type VerifyPaymentInput = z.infer<typeof verifyPaymentSchema>;
+export type PartialPaymentInput = z.infer<typeof partialPaymentSchema>;
