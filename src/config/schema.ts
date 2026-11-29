@@ -118,3 +118,14 @@ export const disputes = pgTable("disputes", {
   resolvedBy: uuid("resolved_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
+
+// Jejak aksi CS terhadap akun user. Tabel ini sudah ada di database; constraint
+// action_type hanya mengizinkan SUSPEND, REACTIVATE, dan WARN.
+export const accountActions = pgTable("account_actions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  targetUserId: uuid("target_user_id").notNull(),
+  actionType: varchar("action_type", { length: 50 }).notNull(),
+  reason: text("reason").notNull(),
+  performedBy: uuid("performed_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
