@@ -22,6 +22,7 @@ const options: swaggerJsdoc.Options = {
       { name: "Stores", description: "Toko milik owner" },
       { name: "Users", description: "Profil user yang sedang login" },
       { name: "Upload", description: "Upload gambar ke Cloudinary" },
+      { name: "Notifications", description: "Notifikasi milik user yang login" },
     ],
     components: {
       securitySchemes: {
@@ -82,6 +83,29 @@ const options: swaggerJsdoc.Options = {
               example: "3f1b6f0a-9c1e-4f7a-b2d4-1a2b3c4d5e6f",
             },
             createdAt: { type: "string", format: "date-time" },
+          },
+        },
+        Notification: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            userId: { type: "string", format: "uuid" },
+            title: { type: "string" },
+            message: { type: "string" },
+            isRead: { type: "boolean", nullable: true, example: false },
+            createdAt: { type: "string", format: "date-time" },
+          },
+        },
+        DebtEvent: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            debtId: { type: "string", format: "uuid" },
+            eventType: { type: "string", example: "PARTIAL_PAYMENT" },
+            note: { type: "string", nullable: true },
+            proofImageUrl: { type: "string", nullable: true },
+            createdBy: { type: "string", format: "uuid", nullable: true },
+            createdAt: { type: "string", format: "date-time", nullable: true },
           },
         },
         AccountAction: {
