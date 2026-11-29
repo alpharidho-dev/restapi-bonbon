@@ -5,6 +5,7 @@ import { db } from "./config/db";
 import { users } from "./config/schema";
 import authRoutes from "./routes/auth.routes";
 import debtRoutes from "./routes/debt.routes";
+import disputeRoutes, { csRouter as csDisputeRoutes } from "./routes/dispute.routes";
 import storeRoutes from "./routes/store.routes";
 import userRoutes from "./routes/user.routes";
 import uploadRoutes from "./routes/upload.routes";
@@ -22,6 +23,8 @@ app.use(express.json());
 
 app.use("/api/auth", authRoutes);
 app.use("/api/debts", debtRoutes);
+app.use("/api/disputes", disputeRoutes);
+app.use("/api/cs", csDisputeRoutes);
 app.use("/api/stores", storeRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/upload", uploadRoutes);

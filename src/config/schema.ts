@@ -105,3 +105,16 @@ export const debtEvents = pgTable("debt_events", {
   createdBy: uuid("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
+
+// Banding (dispute) atas sebuah bon. Tabel ini sudah ada di database; constraint
+// status-nya hanya mengizinkan OPEN, IN_REVIEW, dan RESOLVED.
+export const disputes = pgTable("disputes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  debtId: uuid("debt_id").notNull(),
+  raisedBy: uuid("raised_by").notNull(),
+  reason: text("reason").notNull(),
+  status: varchar("status", { length: 50 }).notNull().default("OPEN"),
+  resolutionNote: text("resolution_note"),
+  resolvedBy: uuid("resolved_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
