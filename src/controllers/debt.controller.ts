@@ -4,6 +4,7 @@ import { ZodError } from "zod";
 import { db } from "../config/db";
 import { debts, stores } from "../config/schema";
 import {
+  claimPaymentSchema,
   createDebtSchema,
   debtIdParamSchema,
   rejectDebtSchema,
@@ -335,6 +336,87 @@ export async function confirmReceived(req: Request, res: Response) {
     }
 
     console.error("Confirm received failed:", error);
+    return res.status(500).json({
+      status: "error",
+      message: "Internal server error",
+    });
+  }
+}
+
+export async function claimPayment(req: Request, res: Response) {
+  try {
+    const { id: debtId } = debtIdParamSchema.parse(req.params);
+    const { payment_method, proof_image_url, note } = claimPaymentSchema.parse(
+      req.body,
+    );
+    const customerId = req.user?.id;
+
+    if (!customerId) {
+      return res.status(401).json({
+        status: "error",
+        message: "Unauthorized: Authentication required",
+      });
+    }
+
+    // Kepemilikan bon: bon milik customer lain dijawab 404 agar tidak bocor.
+    const [debt] = await db
+      .select({ id: debts.id, status: debts.status })
+      .from(debts)
+      .where(and(eq(debts.id, debtId), eq(debts.customerId, customerId)))
+      .limit(1);
+
+    if (!debt) {
+      return res.status(404).json({
+        status: "error",
+        message: "Bon tidak ditemukan",
+      });
+    }
+
+    if (debt.status !== "AKTIF") {
+      return res.status(400).json({
+        status: "error",
+        message: "Bon tidak dalam status AKTIF",
+      });
+    }
+
+    // Kondisi AKTIF diulang di WHERE agar dua klaim paralel tidak sama-sama lolos.
+    const [updatedDebt] = await db
+      .update(debts)
+      .set({
+        status: "VERIFIKASI",
+        proofImageUrl: proof_image_url,
+        paymentMethod: payment_method,
+        note: note ?? null,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(debts.id, debtId), eq(debts.status, "AKTIF")))
+      .returning();
+
+    if (!updatedDebt) {
+      return res.status(400).json({
+        status: "error",
+        message: "Bon tidak dalam status AKTIF",
+      });
+    }
+
+    return res.status(200).json({
+      status: "success",
+      message: "Klaim pembayaran berhasil dikirim, menunggu verifikasi",
+      data: updatedDebt,
+    });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return res.status(400).json({
+        status: "error",
+        message: "Validation failed",
+        errors: error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
+    }
+
+    console.error("Claim payment failed:", error);
     return res.status(500).json({
       status: "error",
       message: "Internal server error",

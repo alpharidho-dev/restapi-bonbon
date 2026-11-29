@@ -87,6 +87,8 @@ export const debts = pgTable("debts", {
   rejectionReason: varchar("rejection_reason", { length: 500 }),
   dueDate: date("due_date"),
   proofImageUrl: varchar("proof_image_url", { length: 255 }),
+  paymentMethod: varchar("payment_method", { length: 20 }),
+  note: varchar("note", { length: 255 }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

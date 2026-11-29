@@ -28,6 +28,22 @@ export const rejectDebtSchema = z.object({
     .max(500, "Rejection reason must not exceed 500 characters"),
 });
 
+export const claimPaymentSchema = z.object({
+  payment_method: z.enum(["TRANSFER", "CASH"], {
+    message: "Payment method must be TRANSFER or CASH",
+  }),
+  proof_image_url: z
+    .string()
+    .trim()
+    .url("Proof image URL must be a valid URL")
+    .max(255, "Proof image URL must not exceed 255 characters"),
+  note: z
+    .string()
+    .trim()
+    .max(255, "Note must not exceed 255 characters")
+    .optional(),
+});
+
 // Mencegah error Postgres (invalid input syntax for type uuid) saat :id asal-asalan.
 export const debtIdParamSchema = z.object({
   id: z.string().uuid("Debt ID must be a valid UUID"),
@@ -35,3 +51,4 @@ export const debtIdParamSchema = z.object({
 
 export type CreateDebtInput = z.infer<typeof createDebtSchema>;
 export type RejectDebtInput = z.infer<typeof rejectDebtSchema>;
+export type ClaimPaymentInput = z.infer<typeof claimPaymentSchema>;
