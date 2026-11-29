@@ -5,6 +5,8 @@ import { db } from "./config/db";
 import { users } from "./config/schema";
 import authRoutes from "./routes/auth.routes";
 import debtRoutes from "./routes/debt.routes";
+import storeRoutes from "./routes/store.routes";
+import userRoutes from "./routes/user.routes";
 import uploadRoutes from "./routes/upload.routes";
 import { authenticate } from "./middlewares/auth.middleware";
 import { requireRole } from "./middlewares/role.middleware";
@@ -20,6 +22,8 @@ app.use(express.json());
 
 app.use("/api/auth", authRoutes);
 app.use("/api/debts", debtRoutes);
+app.use("/api/stores", storeRoutes);
+app.use("/api/users", userRoutes);
 app.use("/api/upload", uploadRoutes);
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 

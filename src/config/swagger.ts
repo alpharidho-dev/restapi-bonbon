@@ -18,6 +18,8 @@ const options: swaggerJsdoc.Options = {
       { name: "Owner", description: "Endpoint khusus role owner" },
       { name: "CS", description: "Endpoint khusus role cs" },
       { name: "Debts", description: "Pembuatan bon oleh customer" },
+      { name: "Stores", description: "Toko milik owner" },
+      { name: "Users", description: "Profil user yang sedang login" },
       { name: "Upload", description: "Upload gambar ke Cloudinary" },
     ],
     components: {
@@ -66,6 +68,19 @@ const options: swaggerJsdoc.Options = {
             proofImageUrl: { type: "string", nullable: true },
             createdAt: { type: "string", format: "date-time" },
             updatedAt: { type: "string", format: "date-time" },
+          },
+        },
+        Store: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            ownerId: { type: "string", format: "uuid" },
+            name: { type: "string", example: "Toko Sembako Egie" },
+            qrCodeToken: {
+              type: "string",
+              example: "3f1b6f0a-9c1e-4f7a-b2d4-1a2b3c4d5e6f",
+            },
+            createdAt: { type: "string", format: "date-time" },
           },
         },
         ErrorResponse: {
