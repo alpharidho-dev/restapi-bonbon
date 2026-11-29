@@ -97,8 +97,12 @@ export async function register(req: Request, res: Response) {
     }
 
     // 23505 = Postgres unique_violation. Bisa terjadi saat dua request register
-    // paralel lolos pengecekan "existing" di atas, baik pada email maupun phone.
-    if ((error as { code?: string }).code === "23505") {
+    // paralel lolos pengecekan "existing" di atas, atau saat nomor HP sudah
+    // dipakai user lain. Drizzle membungkus error query, jadi kode Postgres
+    // bisa berada di `error.cause.code` maupun `error.code`.
+    const dbError = error as { code?: string; cause?: { code?: string } };
+
+    if (dbError?.cause?.code === "23505" || dbError?.code === "23505") {
       return res.status(409).json({
         status: "error",
         message: "Email atau No HP sudah terdaftar",
