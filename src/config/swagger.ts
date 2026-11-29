@@ -84,6 +84,21 @@ const options: swaggerJsdoc.Options = {
             createdAt: { type: "string", format: "date-time" },
           },
         },
+        AccountAction: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            targetUserId: { type: "string", format: "uuid" },
+            actionType: {
+              type: "string",
+              enum: ["SUSPEND", "REACTIVATE", "WARN"],
+              example: "SUSPEND",
+            },
+            reason: { type: "string" },
+            performedBy: { type: "string", format: "uuid" },
+            createdAt: { type: "string", format: "date-time" },
+          },
+        },
         Dispute: {
           type: "object",
           properties: {
