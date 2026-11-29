@@ -1,0 +1,18 @@
+import { z } from "zod";
+
+export const updateProfileSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(3, "Name must be at least 3 characters")
+    .max(100, "Name must be at most 100 characters")
+    .optional(),
+  phone: z
+    .string()
+    .trim()
+    .min(10, "Phone must be at least 10 characters")
+    .max(20, "Phone must be at most 20 characters")
+    .optional(),
+});
+
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
