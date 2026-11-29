@@ -1,6 +1,7 @@
 import express from "express";
 import {
   approveDebt,
+  confirmReceived,
   createDebt,
   getOwnerDebts,
   rejectDebt,
@@ -309,5 +310,78 @@ router.patch("/:id/approve", authenticate, requireRole("owner"), approveDebt);
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.patch("/:id/reject", authenticate, requireRole("owner"), rejectDebt);
+
+/**
+ * @openapi
+ * /api/debts/{id}/confirm:
+ *   patch:
+ *     summary: Confirm that the goods for an approved debt were received
+ *     description: >
+ *       Mengubah status bon dari `DISETUJUI` menjadi `AKTIF` setelah customer
+ *       mengonfirmasi barang sudah diterima. Bon hanya bisa dikonfirmasi oleh
+ *       customer pemilik bon; bon milik customer lain dijawab 404 agar
+ *       keberadaannya tidak bocor. Update bersifat atomik (WHERE status =
+ *       `DISETUJUI`), sehingga konfirmasi ganda dijawab 400. Hanya role
+ *       `customer` yang diizinkan.
+ *     tags:
+ *       - Debts
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+ *     responses:
+ *       200:
+ *         description: Debt confirmed successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: string
+ *                   example: success
+ *                 message:
+ *                   type: string
+ *                   example: Barang berhasil dikonfirmasi diterima
+ *                 data:
+ *                   $ref: '#/components/schemas/Debt'
+ *       400:
+ *         description: Invalid debt ID or debt not in DISETUJUI status
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       401:
+ *         description: No token provided or invalid/expired token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       403:
+ *         description: User does not have the customer role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       404:
+ *         description: Debt not found or not owned by this customer
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.patch("/:id/confirm", authenticate, requireRole("customer"), confirmReceived);
 
 export default router;
