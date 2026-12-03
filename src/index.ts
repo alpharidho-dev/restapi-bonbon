@@ -1,6 +1,8 @@
 import express, { Request, Response } from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
 import { db } from "./config/db";
 import { users } from "./config/schema";
 import authRoutes from "./routes/auth.routes";
@@ -20,8 +22,29 @@ dotenv.config();
 
 const app = express();
 
+// Header keamanan (X-Content-Type-Options, X-Frame-Options, HSTS, CSP, dsb).
+// Wajib dipasang paling awal agar ikut terkirim pada semua response.
+app.use(helmet());
+
 app.use(cors());
 app.use(express.json());
+
+// Anti brute-force untuk endpoint kredensial: maksimal 5 request / menit / IP.
+// Disimpan di memori proses; kalau API di-scale ke banyak instance, ganti ke
+// store terpusat (mis. Redis) supaya hitungannya tetap akurat.
+const authLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    status: "error",
+    message: "Terlalu banyak percobaan. Silakan coba lagi dalam 1 menit.",
+  },
+});
+
+app.use("/api/auth/login", authLimiter);
+app.use("/api/auth/register", authLimiter);
 
 app.use("/api/auth", authRoutes);
 app.use("/api/debts", debtRoutes);
@@ -32,7 +55,14 @@ app.use("/api/stores", storeRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/upload", uploadRoutes);
 app.use("/api/notifications", notificationRoutes);
-app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+// CSP dinonaktifkan hanya untuk Swagger UI karena swagger-ui-express memakai
+// inline script inisialisasi yang akan diblokir oleh CSP default helmet.
+app.use(
+  "/api-docs",
+  helmet({ contentSecurityPolicy: false }),
+  swaggerUi.serve,
+  swaggerUi.setup(swaggerSpec),
+);
 
 app.get("/", (_req: Request, res: Response) => {
   res.send("Hello Express + TypeScript!");
@@ -44,8 +74,10 @@ app.get("/", (_req: Request, res: Response) => {
  *   get:
  *     summary: Get the authenticated user's JWT payload
  *     description: >
- *       Endpoint dummy yang dilindungi middleware `authenticate`. Mengembalikan
- *       payload JWT yang sudah didecode (id, roles, iat, exp).
+ *       Endpoint dummy yang dilindungi middleware `authenticate`. `id` dan
+ *       `roles` diambil ulang dari database (bukan dipercaya dari klaim token),
+ *       sehingga perubahan role atau penangguhan akun langsung berlaku. `iat`
+ *       dan `exp` berasal dari token.
  *     tags:
  *       - Profile
  *     security:
