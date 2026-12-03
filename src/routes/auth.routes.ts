@@ -68,6 +68,21 @@ const router = express.Router();
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
+ *       429:
+ *         description: >-
+ *           Terlalu banyak percobaan dari IP yang sama (rate limit: maksimal 5
+ *           request per menit). Coba lagi setelah window 1 menit berakhir.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: string
+ *                   example: error
+ *                 message:
+ *                   type: string
+ *                   example: Terlalu banyak percobaan. Silakan coba lagi dalam 1 menit.
  *       500:
  *         description: Internal server error
  *         content:
@@ -139,6 +154,21 @@ router.post("/register", register);
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
+ *       429:
+ *         description: >-
+ *           Terlalu banyak percobaan login dari IP yang sama (rate limit:
+ *           maksimal 5 request per menit). Coba lagi setelah window berakhir.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: string
+ *                   example: error
+ *                 message:
+ *                   type: string
+ *                   example: Terlalu banyak percobaan. Silakan coba lagi dalam 1 menit.
  *       500:
  *         description: Internal server error
  *         content:
