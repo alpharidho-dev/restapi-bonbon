@@ -166,9 +166,12 @@ router.get("/owner/inbox", authenticate, requireRole("owner"), getOwnerDebts);
  *   patch:
  *     summary: Approve a pending debt
  *     description: >
- *       Mengubah status bon dari `MENUNGGU` menjadi `DISETUJUI`. Bon hanya bisa
- *       diubah oleh owner pemilik toko terkait; bon milik toko lain dijawab 404
- *       agar keberadaannya tidak bocor. Hanya role `owner` yang diizinkan.
+ *       Mengubah status bon dari `MENUNGGU` menjadi `DISETUJUI` dan menyimpan
+ *       `dueDate` yang dikirim owner. `dueDate` wajib 7-90 hari dari hari ini;
+ *       di luar rentang itu dijawab 400 dengan pesan
+ *       "Due date harus 7-90 hari dari hari ini". Bon hanya bisa diubah oleh
+ *       owner pemilik toko terkait; bon milik toko lain dijawab 404 agar
+ *       keberadaannya tidak bocor. Hanya role `owner` yang diizinkan.
  *     tags:
  *       - Debts
  *     security:
@@ -181,6 +184,20 @@ router.get("/owner/inbox", authenticate, requireRole("owner"), getOwnerDebts);
  *           type: string
  *           format: uuid
  *         example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - dueDate
+ *             properties:
+ *               dueDate:
+ *                 type: string
+ *                 format: date
+ *                 example: "2026-12-31"
+ *                 description: Harus 7-90 hari dari hari ini (YYYY-MM-DD)
  *     responses:
  *       200:
  *         description: Debt approved successfully
@@ -198,7 +215,7 @@ router.get("/owner/inbox", authenticate, requireRole("owner"), getOwnerDebts);
  *                 data:
  *                   $ref: '#/components/schemas/Debt'
  *       400:
- *         description: Invalid debt ID or debt already processed
+ *         description: Invalid debt ID, invalid due date range, or debt already processed
  *         content:
  *           application/json:
  *             schema:
@@ -395,7 +412,9 @@ router.patch("/:id/confirm", authenticate, requireRole("customer"), confirmRecei
  *     summary: Claim that an active debt has been paid
  *     description: >
  *       Mengubah status bon dari `AKTIF` menjadi `VERIFIKASI` dan menyimpan
- *       `proof_image_url` bukti pembayaran. Bon hanya bisa diklaim oleh
+ *       `proof_image_url` bukti pembayaran. Deteksi AML otomatis: bila nominal
+ *       bon di atas Rp 2.000.000, status diubah menjadi `PENDING_INVESTIGATION`
+ *       untuk diperiksa CS, bukan langsung masuk antrean verifikasi owner. Bon hanya bisa diklaim oleh
  *       customer pemilik bon; bon milik customer lain dijawab 404 agar
  *       keberadaannya tidak bocor. Bon yang statusnya bukan `AKTIF` dijawab
  *       400. Update bersifat atomik (WHERE status = `AKTIF`), sehingga klaim
@@ -587,7 +606,9 @@ router.patch("/:id/verify", authenticate, requireRole("owner"), verifyPayment);
  *   post:
  *     summary: Record a partial (installment) payment for an active debt
  *     description: >-
- *       Menambahkan `amount` ke `amount_paid` sebuah bon berstatus `AKTIF`. Bila
+ *       Menambahkan `amount` ke `amount_paid` sebuah bon berstatus `AKTIF`.
+ *       Cicilan yang melebihi sisa tagihan dijawab 400 dengan pesan
+ *       "Cicilan melebihi sisa tagihan". Bila
  *       total `amount_paid` mencapai atau melewati `amount`, status bon otomatis
  *       menjadi `LUNAS`. Penjumlahan dan penentuan status dilakukan dalam satu
  *       statement SQL (atomic), lalu aksi dicatat ke `debt_events` dengan tipe
@@ -639,7 +660,9 @@ router.patch("/:id/verify", authenticate, requireRole("owner"), verifyPayment);
  *                 data:
  *                   $ref: '#/components/schemas/Debt'
  *       400:
- *         description: Validation failed, invalid debt ID, or debt not in AKTIF status
+ *         description: >-
+ *           Validation failed, invalid debt ID, debt not in AKTIF status, atau
+ *           cicilan melebihi sisa tagihan
  *         content:
  *           application/json:
  *             schema:

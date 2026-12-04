@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { ZodError } from "zod";
 import { db } from "../config/db";
 import { debtEvents, debts, disputes, stores } from "../config/schema";
@@ -197,7 +197,13 @@ export async function resolveDispute(req: Request, res: Response) {
       });
     }
 
-    const debtStatus = winner === "CUSTOMER" ? "LUNAS" : "MACET";
+    // SRS 3.3.6: bila customer menang, bon dinyatakan lunas dan amount_paid
+    // disamakan dengan amount langsung di database (sql), bukan dari nilai yang
+    // dibaca aplikasi, agar tetap konsisten meski ada update paralel.
+    const debtUpdate =
+      winner === "CUSTOMER"
+        ? { status: "LUNAS", amountPaid: sql`${debts.amount}` }
+        : { status: "MACET" };
 
     // Putusan CS ditulis ke dispute, bon, dan riwayat dalam satu transaksi supaya
     // tidak ada kondisi setengah jadi (mis. dispute RESOLVED tapi bon SENGKETA).
@@ -224,7 +230,7 @@ export async function resolveDispute(req: Request, res: Response) {
 
       const [updatedDebt] = await tx
         .update(debts)
-        .set({ status: debtStatus, updatedAt: new Date() })
+        .set({ ...debtUpdate, updatedAt: new Date() })
         .where(eq(debts.id, dispute.debtId))
         .returning();
 
