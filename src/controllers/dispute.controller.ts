@@ -3,6 +3,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { ZodError } from "zod";
 import { db } from "../config/db";
 import { debtEvents, debts, disputes, stores } from "../config/schema";
+import { createNotification } from "../utils/notification";
 import {
   createDisputeSchema,
   disputeIdParamSchema,
@@ -173,13 +174,19 @@ export async function resolveDispute(req: Request, res: Response) {
       });
     }
 
+    // Sekalian ambil kedua pihak bon: dipakai untuk menentukan penerima
+    // notifikasi pemenang dan pihak yang kalah setelah putusan.
     const [dispute] = await db
       .select({
         id: disputes.id,
         debtId: disputes.debtId,
         status: disputes.status,
+        customerId: debts.customerId,
+        ownerId: stores.ownerId,
       })
       .from(disputes)
+      .innerJoin(debts, eq(disputes.debtId, debts.id))
+      .innerJoin(stores, eq(debts.storeId, stores.id))
       .where(eq(disputes.id, disputeId))
       .limit(1);
 
@@ -252,6 +259,26 @@ export async function resolveDispute(req: Request, res: Response) {
         message: "Banding sudah diselesaikan",
       });
     }
+
+    // Non-blocking: notifikasi dikirim ke kedua pihak (bukan hanya pemenang)
+    // dan kegagalannya tidak membatalkan putusan yang sudah tersimpan.
+    const winnerId =
+      winner === "CUSTOMER" ? dispute.customerId : dispute.ownerId;
+    const loserId =
+      winner === "CUSTOMER" ? dispute.ownerId : dispute.customerId;
+
+    await Promise.all([
+      createNotification(
+        winnerId,
+        "Banding Dimenangkan",
+        `Banding Anda untuk bon ${dispute.debtId} dimenangkan. Catatan CS: ${resolution_note}`,
+      ),
+      createNotification(
+        loserId,
+        "Banding Dikalahkan",
+        `Banding untuk bon ${dispute.debtId} diputuskan untuk pihak lawan. Catatan CS: ${resolution_note}`,
+      ),
+    ]);
 
     return res.status(200).json({
       status: "success",

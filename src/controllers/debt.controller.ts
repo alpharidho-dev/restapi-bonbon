@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { ZodError } from "zod";
 import { db } from "../config/db";
 import { debtEvents, debts, stores } from "../config/schema";
+import { createNotification } from "../utils/notification";
 import {
   approveDebtSchema,
   claimPaymentSchema,
@@ -46,6 +47,23 @@ export async function createDebt(req: Request, res: Response) {
       return res.status(400).json({
         status: "error",
         message: "Anda tidak bisa membuat bon di toko Anda sendiri",
+      });
+    }
+
+    // Anti-Wash Trading (SRS 3.3.6): pasangan customer-toko yang sudah punya 10
+    // bon (status apa pun) dianggap melakukan transaksi tertutup/kolusi.
+    const [debtCount] = await db
+      .select({ total: sql<number>`count(*)` })
+      .from(debts)
+      .where(
+        and(eq(debts.customerId, customerId), eq(debts.storeId, store.id)),
+      );
+
+    if (Number(debtCount?.total ?? 0) >= 10) {
+      return res.status(400).json({
+        status: "error",
+        message:
+          "Transaksi ditolak. Terdeteksi aktivitas transaksi tertutup (Anti-Wash Trading).",
       });
     }
 
@@ -182,7 +200,7 @@ export async function approveDebt(req: Request, res: Response) {
 
     // Multi-tenant isolation: bon hanya boleh disentuh bila tokonya milik owner ini.
     const [debt] = await db
-      .select({ id: debts.id })
+      .select({ id: debts.id, customerId: debts.customerId })
       .from(debts)
       .innerJoin(stores, eq(debts.storeId, stores.id))
       .where(and(eq(debts.id, debtId), eq(stores.ownerId, ownerId)))
@@ -197,11 +215,21 @@ export async function approveDebt(req: Request, res: Response) {
 
     // Status MENUNGGU ikut jadi kondisi UPDATE: ini yang menutup race condition
     // bila dua owner/request memproses bon yang sama secara bersamaan.
-    const [updatedDebt] = await db
-      .update(debts)
-      .set({ status: "DISETUJUI", dueDate, updatedAt: new Date() })
-      .where(and(eq(debts.id, debtId), eq(debts.status, "MENUNGGU")))
-      .returning();
+    // SET LOCAL app.current_user_id (via set_config) dibaca trigger
+    // trg_debts_log_status agar audit trail mencatat aktor yang sebenarnya.
+    const updatedDebt = await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT set_config('app.current_user_id', ${ownerId}, true)`,
+      );
+
+      const [updated] = await tx
+        .update(debts)
+        .set({ status: "DISETUJUI", dueDate, updatedAt: new Date() })
+        .where(and(eq(debts.id, debtId), eq(debts.status, "MENUNGGU")))
+        .returning();
+
+      return updated ?? null;
+    });
 
     if (!updatedDebt) {
       return res.status(400).json({
@@ -209,6 +237,13 @@ export async function approveDebt(req: Request, res: Response) {
         message: "Bon sudah diproses",
       });
     }
+
+    // Non-blocking: kegagalan notifikasi tidak membatalkan approve yang sukses.
+    await createNotification(
+      debt.customerId,
+      "Bon Disetujui",
+      "Bon Anda telah disetujui oleh owner",
+    );
 
     return res.status(200).json({
       status: "success",
@@ -249,7 +284,7 @@ export async function rejectDebt(req: Request, res: Response) {
     }
 
     const [debt] = await db
-      .select({ id: debts.id })
+      .select({ id: debts.id, customerId: debts.customerId })
       .from(debts)
       .innerJoin(stores, eq(debts.storeId, stores.id))
       .where(and(eq(debts.id, debtId), eq(stores.ownerId, ownerId)))
@@ -262,15 +297,23 @@ export async function rejectDebt(req: Request, res: Response) {
       });
     }
 
-    const [updatedDebt] = await db
-      .update(debts)
-      .set({
-        status: "DITOLAK",
-        rejectionReason: rejection_reason,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(debts.id, debtId), eq(debts.status, "MENUNGGU")))
-      .returning();
+    const updatedDebt = await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT set_config('app.current_user_id', ${ownerId}, true)`,
+      );
+
+      const [updated] = await tx
+        .update(debts)
+        .set({
+          status: "DITOLAK",
+          rejectionReason: rejection_reason,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(debts.id, debtId), eq(debts.status, "MENUNGGU")))
+        .returning();
+
+      return updated ?? null;
+    });
 
     if (!updatedDebt) {
       return res.status(400).json({
@@ -278,6 +321,13 @@ export async function rejectDebt(req: Request, res: Response) {
         message: "Bon sudah diproses",
       });
     }
+
+    // Non-blocking: kegagalan notifikasi tidak membatalkan penolakan yang sukses.
+    await createNotification(
+      debt.customerId,
+      "Bon Ditolak",
+      `Bon Anda ditolak. Alasan: ${rejection_reason}`,
+    );
 
     return res.status(200).json({
       status: "success",
@@ -477,6 +527,7 @@ export async function verifyPayment(req: Request, res: Response) {
       .select({
         id: debts.id,
         status: debts.status,
+        customerId: debts.customerId,
         proofImageUrl: debts.proofImageUrl,
       })
       .from(debts)
@@ -501,6 +552,11 @@ export async function verifyPayment(req: Request, res: Response) {
     // Update + pencatatan event dibungkus satu transaksi agar status bon dan
     // riwayatnya tidak pernah berbeda.
     const updatedDebt = await db.transaction(async (tx) => {
+      // Set aktor audit sebelum UPDATE agar trigger mencatat owner, bukan NULL.
+      await tx.execute(
+        sql`SELECT set_config('app.current_user_id', ${ownerId}, true)`,
+      );
+
       // Kondisi VERIFIKASI diulang di WHERE agar dua verifikasi paralel tidak
       // sama-sama lolos (atomic conditional update).
       const [updated] = await tx
@@ -549,6 +605,15 @@ export async function verifyPayment(req: Request, res: Response) {
         status: "error",
         message: "Bon tidak dalam status VERIFIKASI",
       });
+    }
+
+    // Non-blocking: kegagalan notifikasi tidak membatalkan verifikasi yang sukses.
+    if (action === "APPROVE") {
+      await createNotification(
+        debt.customerId,
+        "Pembayaran Diverifikasi",
+        "Pembayaran Anda telah diverifikasi. Bon Lunas.",
+      );
     }
 
     return res.status(200).json({
@@ -639,6 +704,11 @@ export async function addPartialPayment(req: Request, res: Response) {
       : `Pembayaran ${amount}`;
 
     const updatedDebt = await db.transaction(async (tx) => {
+      // Set aktor audit sebelum UPDATE agar trigger mencatat owner, bukan NULL.
+      await tx.execute(
+        sql`SELECT set_config('app.current_user_id', ${ownerId}, true)`,
+      );
+
       // SUM dan penentuan LUNAS dikerjakan dalam satu statement agar dua cicilan
       // paralel tidak saling menimpa (read-modify-write dari aplikasi dihindari).
       const [updated] = await tx
