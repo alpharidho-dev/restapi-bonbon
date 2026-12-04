@@ -382,11 +382,21 @@ export async function confirmReceived(req: Request, res: Response) {
 
     // Atomic update: status DISETUJUI ikut jadi kondisi UPDATE agar konfirmasi
     // ganda (double click / request paralel) tidak bisa menimpa status lain.
-    const [updatedDebt] = await db
-      .update(debts)
-      .set({ status: "AKTIF", updatedAt: new Date() })
-      .where(and(eq(debts.id, debtId), eq(debts.status, "DISETUJUI")))
-      .returning();
+    // set_config bersifat transaction-local, jadi harus berada di transaksi yang
+    // sama dengan UPDATE agar trigger mencatat customer sebagai aktor audit.
+    const updatedDebt = await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT set_config('app.current_user_id', ${customerId}, true)`,
+      );
+
+      const [updated] = await tx
+        .update(debts)
+        .set({ status: "AKTIF", updatedAt: new Date() })
+        .where(and(eq(debts.id, debtId), eq(debts.status, "DISETUJUI")))
+        .returning();
+
+      return updated ?? null;
+    });
 
     if (!updatedDebt) {
       return res.status(400).json({
@@ -462,17 +472,27 @@ export async function claimPayment(req: Request, res: Response) {
       Number(debt.amount) > 2_000_000 ? "PENDING_INVESTIGATION" : "VERIFIKASI";
 
     // Kondisi AKTIF diulang di WHERE agar dua klaim paralel tidak sama-sama lolos.
-    const [updatedDebt] = await db
-      .update(debts)
-      .set({
-        status: targetStatus,
-        proofImageUrl: proof_image_url,
-        paymentMethod: payment_method,
-        note: note ?? null,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(debts.id, debtId), eq(debts.status, "AKTIF")))
-      .returning();
+    // set_config transaction-local dipasang di transaksi yang sama dengan UPDATE
+    // supaya trigger trg_debts_log_status mencatat customer sebagai aktor audit.
+    const updatedDebt = await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT set_config('app.current_user_id', ${customerId}, true)`,
+      );
+
+      const [updated] = await tx
+        .update(debts)
+        .set({
+          status: targetStatus,
+          proofImageUrl: proof_image_url,
+          paymentMethod: payment_method,
+          note: note ?? null,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(debts.id, debtId), eq(debts.status, "AKTIF")))
+        .returning();
+
+      return updated ?? null;
+    });
 
     if (!updatedDebt) {
       return res.status(400).json({
