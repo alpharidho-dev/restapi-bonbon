@@ -28,6 +28,12 @@ export const rejectDebtSchema = z.object({
     .max(500, "Rejection reason must not exceed 500 characters"),
 });
 
+// SRS 3.3.6: owner wajib menetapkan due date saat menyetujui bon. Rentang
+// 7-90 hari divalidasi di controller karena bergantung pada tanggal hari ini.
+export const approveDebtSchema = z.object({
+  dueDate: z.iso.date("Due date must be a valid YYYY-MM-DD date"),
+});
+
 export const claimPaymentSchema = z.object({
   payment_method: z.enum(["TRANSFER", "CASH"], {
     message: "Payment method must be TRANSFER or CASH",
@@ -82,6 +88,7 @@ export const debtIdParamSchema = z.object({
 });
 
 export type CreateDebtInput = z.infer<typeof createDebtSchema>;
+export type ApproveDebtInput = z.infer<typeof approveDebtSchema>;
 export type RejectDebtInput = z.infer<typeof rejectDebtSchema>;
 export type ClaimPaymentInput = z.infer<typeof claimPaymentSchema>;
 export type VerifyPaymentInput = z.infer<typeof verifyPaymentSchema>;

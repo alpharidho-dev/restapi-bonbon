@@ -4,6 +4,7 @@ import { ZodError } from "zod";
 import { db } from "../config/db";
 import { debtEvents, debts, stores } from "../config/schema";
 import {
+  approveDebtSchema,
   claimPaymentSchema,
   createDebtSchema,
   debtIdParamSchema,
@@ -146,6 +147,30 @@ export async function getOwnerDebts(req: Request, res: Response) {
 export async function approveDebt(req: Request, res: Response) {
   try {
     const { id: debtId } = debtIdParamSchema.parse(req.params);
+    const { dueDate } = approveDebtSchema.parse(req.body);
+
+    // SRS 3.3.6: due date wajib 7-90 hari sejak hari ini. Perbandingan memakai
+    // tanggal kalender lokal server (bukan jam) agar jam request tidak
+    // menggeser hasil hitungan.
+    const today = new Date();
+    const startOfToday = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+    );
+    const [year, month, day] = dueDate.split("-").map(Number);
+    const dueDateValue = new Date(year, month - 1, day);
+    const diffDays = Math.round(
+      (dueDateValue.getTime() - startOfToday.getTime()) / 86_400_000,
+    );
+
+    if (diffDays < 7 || diffDays > 90) {
+      return res.status(400).json({
+        status: "error",
+        message: "Due date harus 7-90 hari dari hari ini",
+      });
+    }
+
     const ownerId = req.user?.id;
 
     if (!ownerId) {
@@ -174,7 +199,7 @@ export async function approveDebt(req: Request, res: Response) {
     // bila dua owner/request memproses bon yang sama secara bersamaan.
     const [updatedDebt] = await db
       .update(debts)
-      .set({ status: "DISETUJUI", updatedAt: new Date() })
+      .set({ status: "DISETUJUI", dueDate, updatedAt: new Date() })
       .where(and(eq(debts.id, debtId), eq(debts.status, "MENUNGGU")))
       .returning();
 
@@ -362,7 +387,7 @@ export async function claimPayment(req: Request, res: Response) {
 
     // Kepemilikan bon: bon milik customer lain dijawab 404 agar tidak bocor.
     const [debt] = await db
-      .select({ id: debts.id, status: debts.status })
+      .select({ id: debts.id, status: debts.status, amount: debts.amount })
       .from(debts)
       .where(and(eq(debts.id, debtId), eq(debts.customerId, customerId)))
       .limit(1);
@@ -381,11 +406,16 @@ export async function claimPayment(req: Request, res: Response) {
       });
     }
 
+    // AML otomatis (SRS 3.3.6): bon di atas Rp 2.000.000 tidak langsung masuk
+    // antrean verifikasi owner, tetapi ditahan untuk investigasi CS.
+    const targetStatus =
+      Number(debt.amount) > 2_000_000 ? "PENDING_INVESTIGATION" : "VERIFIKASI";
+
     // Kondisi AKTIF diulang di WHERE agar dua klaim paralel tidak sama-sama lolos.
     const [updatedDebt] = await db
       .update(debts)
       .set({
-        status: "VERIFIKASI",
+        status: targetStatus,
         proofImageUrl: proof_image_url,
         paymentMethod: payment_method,
         note: note ?? null,
@@ -403,7 +433,10 @@ export async function claimPayment(req: Request, res: Response) {
 
     return res.status(200).json({
       status: "success",
-      message: "Klaim pembayaran berhasil dikirim, menunggu verifikasi",
+      message:
+        targetStatus === "PENDING_INVESTIGATION"
+          ? "Klaim pembayaran berhasil dikirim, menunggu investigasi CS"
+          : "Klaim pembayaran berhasil dikirim, menunggu verifikasi",
       data: updatedDebt,
     });
   } catch (error) {
@@ -560,7 +593,12 @@ export async function addPartialPayment(req: Request, res: Response) {
     }
 
     const [debt] = await db
-      .select({ id: debts.id, status: debts.status })
+      .select({
+        id: debts.id,
+        status: debts.status,
+        amount: debts.amount,
+        amountPaid: debts.amountPaid,
+      })
       .from(debts)
       .innerJoin(stores, eq(debts.storeId, stores.id))
       .where(and(eq(debts.id, debtId), eq(stores.ownerId, ownerId)))
@@ -579,6 +617,18 @@ export async function addPartialPayment(req: Request, res: Response) {
       return res.status(400).json({
         status: "error",
         message: "Bon tidak dalam status AKTIF",
+      });
+    }
+
+    // Anti-overpay (SRS 3.3.6): cicilan tidak boleh melebihi sisa tagihan.
+    // Kolom decimal dibaca sebagai string oleh driver, jadi dikonversi ke Number
+    // sebelum dihitung.
+    const remaining = Number(debt.amount) - Number(debt.amountPaid);
+
+    if (amount > remaining) {
+      return res.status(400).json({
+        status: "error",
+        message: "Cicilan melebihi sisa tagihan",
       });
     }
 

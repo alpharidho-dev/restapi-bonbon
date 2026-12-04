@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { ZodError } from "zod";
 import { db } from "../config/db";
 import { accountActions, debtEvents, debts, users } from "../config/schema";
@@ -112,14 +112,19 @@ export async function investigateAml(req: Request, res: Response) {
       });
     }
 
-    const debtStatus = decision === "SAFE" ? "LUNAS" : "MACET";
+    // SRS 3.3.6: bon yang dinyatakan aman dianggap lunas penuh, jadi amount_paid
+    // disamakan dengan amount di level database (sql) agar konsisten.
+    const debtUpdate =
+      decision === "SAFE"
+        ? { status: "LUNAS", amountPaid: sql`${debts.amount}` }
+        : { status: "MACET" };
 
     // Hanya bon berstatus PENDING_INVESTIGATION yang boleh diputus, dan kondisi
     // itu diulang di WHERE agar dua CS tidak memutus bon yang sama.
     const result = await db.transaction(async (tx) => {
       const [updatedDebt] = await tx
         .update(debts)
-        .set({ status: debtStatus, updatedAt: new Date() })
+        .set({ ...debtUpdate, updatedAt: new Date() })
         .where(
           and(
             eq(debts.id, debtId),
