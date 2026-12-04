@@ -136,6 +136,16 @@ export async function login(req: Request, res: Response) {
       });
     }
 
+    // Akun yang ditangguhkan CS tidak boleh menerima token baru. Middleware
+    // authenticate tetap memeriksa ulang is_active, tetapi login sebaiknya
+    // menolak lebih awal agar token untuk akun nonaktif tidak pernah terbit.
+    if (user.isActive === false) {
+      return res.status(403).json({
+        status: "error",
+        message: "Akun ditangguhkan. Hubungi CS.",
+      });
+    }
+
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
 
     if (!isPasswordValid) {
