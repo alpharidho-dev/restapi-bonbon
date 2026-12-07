@@ -32,6 +32,18 @@ export async function createDispute(req: Request, res: Response) {
     const userRoles = req.user?.roles ?? [];
     const isCustomer = userRoles.includes("customer");
     const isOwner = userRoles.includes("owner");
+    const isCs = userRoles.includes("cs");
+
+    // Akun CS hasil registrasi otomatis juga punya role `customer`, sehingga tanpa
+    // cek ini CS lolos pemeriksaan role lalu baru ditolak 404 saat cek kepemilikan.
+    // CS yang sekaligus owner tetap boleh mengajukan banding sebagai owner.
+    if (isCs && !isOwner) {
+      return res.status(403).json({
+        status: "error",
+        message:
+          "Forbidden: You do not have permission to access this resource",
+      });
+    }
 
     if (!isCustomer && !isOwner) {
       return res.status(403).json({
