@@ -253,8 +253,12 @@ app.get("/health", async (_req: Request, res: Response) => {
   }
 });
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`BonBon API listening on http://0.0.0:${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`BonBon API listening on http://0.0.0.0:${PORT}`);
+  });
+}
+
+export default app;
