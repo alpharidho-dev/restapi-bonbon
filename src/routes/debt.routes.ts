@@ -5,6 +5,7 @@ import {
   claimPayment,
   confirmReceived,
   createDebt,
+  getCustomerDebts,
   getDebtEvents,
   getOwnerDebts,
   rejectDebt,
@@ -107,6 +108,47 @@ const router = express.Router();
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.post("/", authenticate, requireRole("customer"), createDebt);
+
+/**
+ * @openapi
+ * /api/debts/customer:
+ *   get:
+ *     summary: List all debts owned by the authenticated customer
+ *     description: >-
+ *       Dipakai dashboard customer. Setiap baris sudah menyertakan `storeName`
+ *       hasil join ke tabel `stores`, diurutkan dari yang terbaru.
+ *     tags:
+ *       - Debts
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Debts fetched successfully
+ *       401:
+ *         description: No token provided or invalid/expired token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       403:
+ *         description: User does not have the customer role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.get(
+  "/customer",
+  authenticate,
+  requireRole("customer"),
+  getCustomerDebts,
+);
 
 /**
  * @openapi
