@@ -16,7 +16,7 @@ import {
 
 export async function createDebt(req: Request, res: Response) {
   try {
-    const { qrCodeToken, amount, description, dueDate } =
+    const { qrCodeToken, amount, description, dueDate, proofImageUrl } =
       createDebtSchema.parse(req.body);
 
     const customerId = req.user?.id;
@@ -76,6 +76,7 @@ export async function createDebt(req: Request, res: Response) {
         status: "MENUNGGU",
         description: description ?? null,
         dueDate: dueDate ?? null,
+        proofImageUrl: proofImageUrl ?? null,
       })
       .returning();
 
