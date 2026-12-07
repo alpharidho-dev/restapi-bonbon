@@ -1,5 +1,9 @@
 import express from "express";
-import { createStore, getMyStore } from "../controllers/store.controller";
+import {
+  createStore,
+  getMyStore,
+  getStoreByQrToken,
+} from "../controllers/store.controller";
 import { authenticate } from "../middlewares/auth.middleware";
 import { requireRole } from "../middlewares/role.middleware";
 
@@ -138,5 +142,34 @@ router.post("/", authenticate, requireRole("owner"), createStore);
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.get("/me", authenticate, requireRole("owner"), getMyStore);
+
+/**
+ * @openapi
+ * /api/stores/qr/{qrCodeToken}:
+ *   get:
+ *     summary: Resolve a store by its QR code token (public)
+ *     description: >-
+ *       Dipakai customer setelah scan QR toko untuk menampilkan nama toko pada
+ *       form pengajuan bon. Tidak butuh autentikasi; hanya `name` dan
+ *       `qrCodeToken` yang dikembalikan.
+ *     tags:
+ *       - Stores
+ *     parameters:
+ *       - in: path
+ *         name: qrCodeToken
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Store found
+ *       404:
+ *         description: Store not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.get("/qr/:qrCodeToken", getStoreByQrToken);
 
 export default router;
