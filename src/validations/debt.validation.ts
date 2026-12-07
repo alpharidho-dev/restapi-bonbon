@@ -15,6 +15,13 @@ export const createDebtSchema = z.object({
     .trim()
     .max(255, "Description must not exceed 255 characters")
     .optional(),
+  // URL hasil POST /api/upload; opsional karena foto bukti tidak wajib.
+  proofImageUrl: z
+    .string()
+    .trim()
+    .url("Proof image URL must be a valid URL")
+    .max(255, "Proof image URL must not exceed 255 characters")
+    .optional(),
   dueDate: z.iso
     .date("Format must be YYYY-MM-DD and a valid date")
     .optional(),
