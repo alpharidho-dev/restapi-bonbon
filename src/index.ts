@@ -255,6 +255,6 @@ app.get("/health", async (_req: Request, res: Response) => {
 
 const PORT = 3000;
 
-app.listen(PORT, () => {
-  console.log(`BonBon API listening on http://localhost:${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`BonBon API listening on http://0.0.0:${PORT}`);
 });
