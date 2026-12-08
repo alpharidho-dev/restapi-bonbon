@@ -5,6 +5,7 @@ import {
   claimPayment,
   confirmReceived,
   createDebt,
+  getCustomerDebts,
   getDebtEvents,
   getOwnerDebts,
   rejectDebt,
@@ -110,20 +111,62 @@ router.post("/", authenticate, requireRole("customer"), createDebt);
 
 /**
  * @openapi
- * /api/debts/owner/inbox:
+ * /api/debts/customer:
  *   get:
- *     summary: List pending debts for the authenticated owner
- *     description: >
- *       Mengembalikan semua bon berstatus `MENUNGGU` pada toko milik owner yang
- *       login. Multi-tenant isolation: owner tidak bisa melihat bon dari toko
- *       lain. Hanya role `owner` yang diizinkan.
+ *     summary: List all debts owned by the authenticated customer
+ *     description: >-
+ *       Dipakai dashboard customer. Setiap baris sudah menyertakan `storeName`
+ *       hasil join ke tabel `stores`, diurutkan dari yang terbaru.
  *     tags:
  *       - Debts
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: Pending debts fetched successfully
+ *         description: Debts fetched successfully
+ *       401:
+ *         description: No token provided or invalid/expired token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       403:
+ *         description: User does not have the customer role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.get(
+  "/customer",
+  authenticate,
+  requireRole("customer"),
+  getCustomerDebts,
+);
+
+/**
+ * @openapi
+ * /api/debts/owner/inbox:
+ *   get:
+ *     summary: List inbox debts for the authenticated owner
+ *     description: >
+ *       Mengembalikan bon berstatus `MENUNGGU` (pengajuan baru) dan
+ *       `VERIFIKASI` (klaim pembayaran menunggu verifikasi) pada toko milik
+ *       owner yang login. Multi-tenant isolation: owner tidak bisa melihat bon
+ *       dari toko lain. Hanya role `owner` yang diizinkan.
+ *     tags:
+ *       - Debts
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Inbox debts fetched successfully
  *         content:
  *           application/json:
  *             schema:
@@ -134,7 +177,7 @@ router.post("/", authenticate, requireRole("customer"), createDebt);
  *                   example: success
  *                 message:
  *                   type: string
- *                   example: Bon menunggu persetujuan berhasil diambil
+ *                   example: Daftar bon masuk berhasil diambil
  *                 data:
  *                   type: array
  *                   items:
