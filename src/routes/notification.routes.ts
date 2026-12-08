@@ -2,8 +2,8 @@ import express from "express";
 import {
   getNotifications,
   readNotification,
-} from "../controllers/notification.controller";
-import { authenticate } from "../middlewares/auth.middleware";
+} from "../controllers/notification.controller.js";
+import { authenticate } from "../middlewares/auth.middleware.js";
 
 // Dipasang di /api/notifications.
 const router = express.Router();

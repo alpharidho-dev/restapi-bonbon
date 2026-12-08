@@ -3,9 +3,9 @@ import {
   createStore,
   getMyStore,
   getStoreByQrToken,
-} from "../controllers/store.controller";
-import { authenticate } from "../middlewares/auth.middleware";
-import { requireRole } from "../middlewares/role.middleware";
+} from "../controllers/store.controller.js";
+import { authenticate } from "../middlewares/auth.middleware.js";
+import { requireRole } from "../middlewares/role.middleware.js";
 
 const router = express.Router();
 

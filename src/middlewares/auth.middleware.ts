@@ -2,9 +2,9 @@ import { NextFunction, Request, Response } from "express";
 import jwt, { JwtPayload } from "jsonwebtoken";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "../config/db";
-import { roles, userRoles, users } from "../config/schema";
-import type { AuthPayload } from "../types/express";
+import { db } from "../config/db.js";
+import { roles, userRoles, users } from "../config/schema.js";
+import type { AuthPayload } from "../types/express.js";
 
 // `id` di dalam JWT harus UUID; kalau tidak, jangan sampai nilainya dipakai
 // untuk query Postgres (akan error "invalid input syntax for type uuid").

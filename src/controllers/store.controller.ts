@@ -2,9 +2,9 @@ import { randomUUID } from "crypto";
 import { Request, Response } from "express";
 import { eq } from "drizzle-orm";
 import { ZodError } from "zod";
-import { db } from "../config/db";
-import { stores } from "../config/schema";
-import { createStoreSchema } from "../validations/store.validation";
+import { db } from "../config/db.js";
+import { stores } from "../config/schema.js";
+import { createStoreSchema } from "../validations/store.validation.js";
 
 export async function createStore(req: Request, res: Response) {
   try {

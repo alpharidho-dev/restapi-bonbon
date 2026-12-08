@@ -1,13 +1,13 @@
 import { Request, Response } from "express";
 import { and, eq, sql } from "drizzle-orm";
 import { ZodError } from "zod";
-import { db } from "../config/db";
-import { accountActions, debtEvents, debts, users } from "../config/schema";
+import { db } from "../config/db.js";
+import { accountActions, debtEvents, debts, users } from "../config/schema.js";
 import {
   amlDecisionSchema,
   idParamSchema,
   suspendUserSchema,
-} from "../validations/cs.validation";
+} from "../validations/cs.validation.js";
 
 export async function suspendUser(req: Request, res: Response) {
   try {

@@ -1,14 +1,14 @@
 import { Request, Response } from "express";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { ZodError } from "zod";
-import { db } from "../config/db";
-import { debtEvents, debts, disputes, stores } from "../config/schema";
-import { createNotification } from "../utils/notification";
+import { db } from "../config/db.js";
+import { debtEvents, debts, disputes, stores } from "../config/schema.js";
+import { createNotification } from "../utils/notification.js";
 import {
   createDisputeSchema,
   disputeIdParamSchema,
   resolveDisputeSchema,
-} from "../validations/dispute.validation";
+} from "../validations/dispute.validation.js";
 
 // Status bon yang boleh dibandingkan. Bon lunas/ditolak sudah selesai, jadi tidak
 // bisa dijadikan sengketa.

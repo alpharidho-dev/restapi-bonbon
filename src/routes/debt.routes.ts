@@ -10,9 +10,9 @@ import {
   getOwnerDebts,
   rejectDebt,
   verifyPayment,
-} from "../controllers/debt.controller";
-import { authenticate } from "../middlewares/auth.middleware";
-import { requireRole } from "../middlewares/role.middleware";
+} from "../controllers/debt.controller.js";
+import { authenticate } from "../middlewares/auth.middleware.js";
+import { requireRole } from "../middlewares/role.middleware.js";
 
 const router = express.Router();
 

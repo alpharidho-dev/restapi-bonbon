@@ -1,5 +1,5 @@
-import { db } from "../config/db";
-import { notifications } from "../config/schema";
+import { db } from "../config/db.js";
+import { notifications } from "../config/schema.js";
 
 /**
  * Membuat notifikasi untuk seorang user.

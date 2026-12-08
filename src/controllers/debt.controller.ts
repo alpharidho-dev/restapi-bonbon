@@ -1,9 +1,9 @@
 import { Request, Response } from "express";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { ZodError } from "zod";
-import { db } from "../config/db";
-import { debtEvents, debts, stores, users } from "../config/schema";
-import { createNotification } from "../utils/notification";
+import { db } from "../config/db.js";
+import { debtEvents, debts, stores, users } from "../config/schema.js";
+import { createNotification } from "../utils/notification.js";
 import {
   approveDebtSchema,
   claimPaymentSchema,
@@ -12,7 +12,7 @@ import {
   partialPaymentSchema,
   rejectDebtSchema,
   verifyPaymentSchema,
-} from "../validations/debt.validation";
+} from "../validations/debt.validation.js";
 
 export async function createDebt(req: Request, res: Response) {
   try {
