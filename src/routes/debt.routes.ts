@@ -154,18 +154,19 @@ router.get(
  * @openapi
  * /api/debts/owner/inbox:
  *   get:
- *     summary: List pending debts for the authenticated owner
+ *     summary: List inbox debts for the authenticated owner
  *     description: >
- *       Mengembalikan semua bon berstatus `MENUNGGU` pada toko milik owner yang
- *       login. Multi-tenant isolation: owner tidak bisa melihat bon dari toko
- *       lain. Hanya role `owner` yang diizinkan.
+ *       Mengembalikan bon berstatus `MENUNGGU` (pengajuan baru) dan
+ *       `VERIFIKASI` (klaim pembayaran menunggu verifikasi) pada toko milik
+ *       owner yang login. Multi-tenant isolation: owner tidak bisa melihat bon
+ *       dari toko lain. Hanya role `owner` yang diizinkan.
  *     tags:
  *       - Debts
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: Pending debts fetched successfully
+ *         description: Inbox debts fetched successfully
  *         content:
  *           application/json:
  *             schema:
@@ -176,7 +177,7 @@ router.get(
  *                   example: success
  *                 message:
  *                   type: string
- *                   example: Bon menunggu persetujuan berhasil diambil
+ *                   example: Daftar bon masuk berhasil diambil
  *                 data:
  *                   type: array
  *                   items:

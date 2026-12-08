@@ -191,7 +191,10 @@ export async function getOwnerDebts(req: Request, res: Response) {
 
     // customerName dan storeName ikut dikirim agar dashboard owner bisa
     // menampilkan identitas pengaju tanpa request tambahan per kartu.
-    const pendingDebts = await db
+    // Inbox berisi dua antrean: bon baru (MENUNGGU) dan klaim pembayaran yang
+    // menunggu diverifikasi owner (VERIFIKASI). paymentMethod dan note ikut
+    // dikirim karena dibutuhkan di halaman detail verifikasi.
+    const inboxDebts = await db
       .select({
         id: debts.id,
         storeId: debts.storeId,
@@ -205,6 +208,8 @@ export async function getOwnerDebts(req: Request, res: Response) {
         rejectionReason: debts.rejectionReason,
         dueDate: debts.dueDate,
         proofImageUrl: debts.proofImageUrl,
+        paymentMethod: debts.paymentMethod,
+        note: debts.note,
         createdAt: debts.createdAt,
         updatedAt: debts.updatedAt,
       })
@@ -214,15 +219,15 @@ export async function getOwnerDebts(req: Request, res: Response) {
       .where(
         and(
           inArray(debts.storeId, storeIds),
-          eq(debts.status, "MENUNGGU"),
+          inArray(debts.status, ["MENUNGGU", "VERIFIKASI"]),
         ),
       )
       .orderBy(desc(debts.createdAt));
 
     return res.status(200).json({
       status: "success",
-      message: "Bon menunggu persetujuan berhasil diambil",
-      data: pendingDebts,
+      message: "Daftar bon masuk berhasil diambil",
+      data: inboxDebts,
     });
   } catch (error) {
     console.error("Get owner debts failed:", error);
