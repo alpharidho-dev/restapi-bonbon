@@ -1,9 +1,9 @@
 import { Request, Response } from "express";
 import { and, desc, eq } from "drizzle-orm";
 import { ZodError } from "zod";
-import { db } from "../config/db";
-import { notifications } from "../config/schema";
-import { notificationIdParamSchema } from "../validations/notification.validation";
+import { db } from "../config/db.js";
+import { notifications } from "../config/schema.js";
+import { notificationIdParamSchema } from "../validations/notification.validation.js";
 
 export async function getNotifications(req: Request, res: Response) {
   try {

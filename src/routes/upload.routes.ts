@@ -1,7 +1,7 @@
 import express, { NextFunction, Request, Response } from "express";
 import multer from "multer";
-import { uploadImage, upload } from "../controllers/upload.controller";
-import { authenticate } from "../middlewares/auth.middleware";
+import { uploadImage, upload } from "../controllers/upload.controller.js";
+import { authenticate } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();
 

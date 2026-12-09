@@ -3,9 +3,9 @@ import {
   createDispute,
   getCsDisputes,
   resolveDispute,
-} from "../controllers/dispute.controller";
-import { authenticate } from "../middlewares/auth.middleware";
-import { requireRole } from "../middlewares/role.middleware";
+} from "../controllers/dispute.controller.js";
+import { authenticate } from "../middlewares/auth.middleware.js";
+import { requireRole } from "../middlewares/role.middleware.js";
 
 // router dipasang di /api/disputes, csRouter dipasang di /api/cs.
 const router = express.Router();

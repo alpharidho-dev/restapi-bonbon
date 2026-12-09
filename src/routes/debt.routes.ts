@@ -7,12 +7,13 @@ import {
   createDebt,
   getCustomerDebts,
   getDebtEvents,
+  getOwnerAllDebts,
   getOwnerDebts,
   rejectDebt,
   verifyPayment,
-} from "../controllers/debt.controller";
-import { authenticate } from "../middlewares/auth.middleware";
-import { requireRole } from "../middlewares/role.middleware";
+} from "../controllers/debt.controller.js";
+import { authenticate } from "../middlewares/auth.middleware.js";
+import { requireRole } from "../middlewares/role.middleware.js";
 
 const router = express.Router();
 
@@ -202,6 +203,61 @@ router.get(
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.get("/owner/inbox", authenticate, requireRole("owner"), getOwnerDebts);
+
+/**
+ * @openapi
+ * /api/debts/owner/all:
+ *   get:
+ *     summary: List all debts of the authenticated owner's stores
+ *     description: >
+ *       Dipakai dashboard owner untuk mengelompokkan bon ke tab Pengajuan,
+ *       Berjalan, dan Riwayat. Mengembalikan SELURUH bon pada toko milik owner
+ *       yang login tanpa filter status, diurutkan dari yang terbaru. Setiap
+ *       baris sudah menyertakan `storeName` dan `customerName` hasil join.
+ *       Multi-tenant isolation: owner tidak bisa melihat bon dari toko lain.
+ *       Hanya role `owner` yang diizinkan.
+ *     tags:
+ *       - Debts
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: All owner debts fetched successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: string
+ *                   example: success
+ *                 message:
+ *                   type: string
+ *                   example: Daftar seluruh bon berhasil diambil
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/Debt'
+ *       401:
+ *         description: No token provided or invalid/expired token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       403:
+ *         description: User does not have the owner role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.get("/owner/all", authenticate, requireRole("owner"), getOwnerAllDebts);
 
 /**
  * @openapi

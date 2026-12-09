@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import multer from "multer";
 import type { UploadApiResponse } from "cloudinary";
-import cloudinary from "../config/cloudinary";
+import cloudinary from "../config/cloudinary.js";
 
 const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
 const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/jpg"];

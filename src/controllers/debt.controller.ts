@@ -1,9 +1,9 @@
 import { Request, Response } from "express";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { ZodError } from "zod";
-import { db } from "../config/db";
-import { debtEvents, debts, stores, users } from "../config/schema";
-import { createNotification } from "../utils/notification";
+import { db } from "../config/db.js";
+import { debtEvents, debts, stores, users } from "../config/schema.js";
+import { createNotification } from "../utils/notification.js";
 import {
   approveDebtSchema,
   claimPaymentSchema,
@@ -12,7 +12,7 @@ import {
   partialPaymentSchema,
   rejectDebtSchema,
   verifyPaymentSchema,
-} from "../validations/debt.validation";
+} from "../validations/debt.validation.js";
 
 export async function createDebt(req: Request, res: Response) {
   try {
@@ -231,6 +231,66 @@ export async function getOwnerDebts(req: Request, res: Response) {
     });
   } catch (error) {
     console.error("Get owner debts failed:", error);
+    return res.status(500).json({
+      status: "error",
+      message: "Internal server error",
+    });
+  }
+}
+
+/**
+ * Daftar SELURUH bon milik toko owner yang login (tanpa filter status).
+ * Dipakai dashboard owner untuk memisahkan data ke tab Pengajuan, Berjalan,
+ * dan Riwayat di sisi client. Nama toko dan nama customer ikut di-join supaya
+ * UI tidak perlu request tambahan per kartu.
+ */
+export async function getOwnerAllDebts(req: Request, res: Response) {
+  try {
+    const ownerId = req.user?.id;
+
+    if (!ownerId) {
+      return res.status(401).json({
+        status: "error",
+        message: "Unauthorized: Authentication required",
+      });
+    }
+
+    // Multi-tenant isolation: filter langsung di kolom ownerId milik stores,
+    // sehingga owner hanya melihat bon dari toko miliknya sendiri.
+    // Sengaja TANPA filter status agar semua bon (MENUNGGU, DISETUJUI, AKTIF,
+    // VERIFIKASI, DITOLAK, LUNAS, MACET, dst.) bisa dikelompokkan jadi tab.
+    const ownerDebts = await db
+      .select({
+        id: debts.id,
+        storeId: debts.storeId,
+        storeName: stores.name,
+        customerId: debts.customerId,
+        customerName: users.name,
+        amount: debts.amount,
+        amountPaid: debts.amountPaid,
+        status: debts.status,
+        description: debts.description,
+        rejectionReason: debts.rejectionReason,
+        dueDate: debts.dueDate,
+        proofImageUrl: debts.proofImageUrl,
+        paymentMethod: debts.paymentMethod,
+        note: debts.note,
+        createdAt: debts.createdAt,
+        updatedAt: debts.updatedAt,
+      })
+      .from(debts)
+      .innerJoin(stores, eq(debts.storeId, stores.id))
+      .innerJoin(users, eq(debts.customerId, users.id))
+      .where(eq(stores.ownerId, ownerId))
+      .orderBy(desc(debts.createdAt));
+
+    return res.status(200).json({
+      status: "success",
+      message: "Daftar seluruh bon berhasil diambil",
+      data: ownerDebts,
+    });
+  } catch (error) {
+    console.error("Get owner all debts failed:", error);
     return res.status(500).json({
       status: "error",
       message: "Internal server error",

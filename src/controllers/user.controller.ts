@@ -1,9 +1,9 @@
 import { Request, Response } from "express";
 import { eq } from "drizzle-orm";
 import { ZodError } from "zod";
-import { db } from "../config/db";
-import { users } from "../config/schema";
-import { updateProfileSchema } from "../validations/user.validation";
+import { db } from "../config/db.js";
+import { users } from "../config/schema.js";
+import { updateProfileSchema } from "../validations/user.validation.js";
 
 type UserRow = typeof users.$inferSelect;
 

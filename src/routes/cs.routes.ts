@@ -1,7 +1,7 @@
 import express from "express";
-import { investigateAml, suspendUser } from "../controllers/cs.controller";
-import { authenticate } from "../middlewares/auth.middleware";
-import { requireRole } from "../middlewares/role.middleware";
+import { investigateAml, suspendUser } from "../controllers/cs.controller.js";
+import { authenticate } from "../middlewares/auth.middleware.js";
+import { requireRole } from "../middlewares/role.middleware.js";
 
 // Dipasang di /api/cs.
 const router = express.Router();

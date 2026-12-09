@@ -3,9 +3,9 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { eq } from "drizzle-orm";
 import { ZodError } from "zod";
-import { db } from "../config/db";
-import { roles, userRoles, users } from "../config/schema";
-import { registerSchema, loginSchema } from "../validations/auth.validation";
+import { db } from "../config/db.js";
+import { roles, userRoles, users } from "../config/schema.js";
+import { registerSchema, loginSchema } from "../validations/auth.validation.js";
 
 type UserRow = typeof users.$inferSelect;
 
