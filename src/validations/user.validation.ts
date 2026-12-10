@@ -13,6 +13,10 @@ export const updateProfileSchema = z.object({
     .min(10, "Phone must be at least 10 characters")
     .max(20, "Phone must be at most 20 characters")
     .optional(),
+  // Izin berbagi data (customer).
+  consentNetwork: z.boolean().optional(),
+  // Nomor HP ahli waris (owner). String kosong berarti menghapus nomor.
+  heirPhone: z.string().trim().max(20, "Heir phone must be at most 20 characters").optional(),
 });
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;

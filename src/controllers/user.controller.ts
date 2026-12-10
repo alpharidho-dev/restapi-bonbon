@@ -52,22 +52,14 @@ export async function getProfile(req: Request, res: Response) {
 
 export async function updateProfile(req: Request, res: Response) {
   try {
-    const { name, phone } = updateProfileSchema.parse(req.body);
+    const { name, phone, consentNetwork, heirPhone } =
+      updateProfileSchema.parse(req.body);
     const userId = req.user?.id;
 
     if (!userId) {
       return res.status(401).json({
         status: "error",
         message: "Unauthorized: Authentication required",
-      });
-    }
-
-    // Body kosong akan membuat Drizzle error "No values to set", jadi ditolak
-    // lebih awal dengan pesan yang jelas.
-    if (name === undefined && phone === undefined) {
-      return res.status(400).json({
-        status: "error",
-        message: "Tidak ada data yang diperbarui",
       });
     }
 
@@ -79,6 +71,24 @@ export async function updateProfile(req: Request, res: Response) {
 
     if (phone !== undefined) {
       updateData.phone = phone;
+    }
+
+    if (consentNetwork !== undefined) {
+      updateData.consentNetwork = consentNetwork;
+    }
+
+    if (heirPhone !== undefined) {
+      // String kosong dipakai UI untuk menghapus nomor ahli waris.
+      updateData.heirPhone = heirPhone.length > 0 ? heirPhone : null;
+    }
+
+    // Body kosong akan membuat Drizzle error "No values to set", jadi ditolak
+    // lebih awal dengan pesan yang jelas.
+    if (Object.keys(updateData).length === 0) {
+      return res.status(400).json({
+        status: "error",
+        message: "Tidak ada data yang diperbarui",
+      });
     }
 
     const [updatedUser] = await db
