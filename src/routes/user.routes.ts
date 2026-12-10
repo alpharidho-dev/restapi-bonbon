@@ -54,9 +54,11 @@ const router = express.Router();
  *   patch:
  *     summary: Update the authenticated user's profile
  *     description: >-
- *       Memperbarui `name` dan/atau `phone` milik user yang sedang login. Kedua
- *       field opsional, tetapi body kosong dijawab 400. Nomor HP yang sudah
- *       dipakai user lain dijawab 409. Bisa diakses semua role yang sudah login.
+ *       Memperbarui `name`, `phone`, `consentNetwork`, dan/atau `heirPhone`
+ *       milik user yang sedang login. Semua field opsional, tetapi body kosong
+ *       dijawab 400. Nomor HP yang sudah dipakai user lain dijawab 409.
+ *       `heirPhone` string kosong berarti menghapus nomor ahli waris. Bisa
+ *       diakses semua role yang sudah login.
  *     tags:
  *       - Users
  *     security:
@@ -78,6 +80,13 @@ const router = express.Router();
  *                 minLength: 10
  *                 maxLength: 20
  *                 example: "081234567890"
+ *               consentNetwork:
+ *                 type: boolean
+ *                 example: true
+ *               heirPhone:
+ *                 type: string
+ *                 maxLength: 20
+ *                 example: "081298765432"
  *     responses:
  *       200:
  *         description: Profile updated successfully
