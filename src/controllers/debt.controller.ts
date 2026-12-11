@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { ZodError } from "zod";
 import { db } from "../config/db.js";
 import { debtEvents, debts, stores, users } from "../config/schema.js";
@@ -50,16 +50,44 @@ export async function createDebt(req: Request, res: Response) {
       });
     }
 
-    // Anti-Wash Trading (SRS 3.3.6): pasangan customer-toko yang sudah punya 10
-    // bon (status apa pun) dianggap melakukan transaksi tertutup/kolusi.
-    const [debtCount] = await db
+    // Anti-Spam: batasi pengajuan beruntun ke toko yang sama. Pelanggan setia
+    // tidak diblokir karena batasnya berbasis jendela waktu, bukan total bon.
+    const spamWindowStart = new Date(Date.now() - 10 * 60 * 1000);
+    const [recentDebtCount] = await db
       .select({ total: sql<number>`count(*)` })
       .from(debts)
       .where(
-        and(eq(debts.customerId, customerId), eq(debts.storeId, store.id)),
+        and(
+          eq(debts.customerId, customerId),
+          eq(debts.storeId, store.id),
+          gte(debts.createdAt, spamWindowStart),
+        ),
       );
 
-    if (Number(debtCount?.total ?? 0) >= 10) {
+    if (Number(recentDebtCount?.total ?? 0) >= 3) {
+      return res.status(429).json({
+        status: "error",
+        message:
+          "Terlalu banyak pengajuan bon dalam waktu singkat. Harap tunggu beberapa saat.",
+      });
+    }
+
+    // Anti-Wash Trading (SRS 3.3.6): hanya bon yang benar-benar LUNAS dalam 24
+    // jam terakhir yang dihitung, sehingga transaksi wajar tidak terblokir.
+    const awtWindowStart = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const [settledDebtCount] = await db
+      .select({ total: sql<number>`count(*)` })
+      .from(debts)
+      .where(
+        and(
+          eq(debts.customerId, customerId),
+          eq(debts.storeId, store.id),
+          eq(debts.status, "LUNAS"),
+          gte(debts.updatedAt, awtWindowStart),
+        ),
+      );
+
+    if (Number(settledDebtCount?.total ?? 0) >= 10) {
       return res.status(400).json({
         status: "error",
         message:

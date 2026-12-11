@@ -1,5 +1,9 @@
 import express from "express";
-import { getProfile, updateProfile } from "../controllers/user.controller.js";
+import {
+  getProfile,
+  updateFcmToken,
+  updateProfile,
+} from "../controllers/user.controller.js";
 import { authenticate } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();
@@ -134,6 +138,73 @@ const router = express.Router();
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
  */
+/**
+ * @openapi
+ * /api/users/fcm-token:
+ *   patch:
+ *     summary: Save the authenticated user's FCM token
+ *     description: >-
+ *       Menyimpan token perangkat FCM milik user yang sedang login agar
+ *       backend bisa mengirim push notification. Token ditimpa setiap kali
+ *       perangkat berganti. Body wajib berisi `fcmToken`.
+ *     tags:
+ *       - Users
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - fcmToken
+ *             properties:
+ *               fcmToken:
+ *                 type: string
+ *                 maxLength: 255
+ *                 example: dGVzdC1mY20tdG9rZW4
+ *     responses:
+ *       200:
+ *         description: Token saved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: string
+ *                   example: success
+ *                 message:
+ *                   type: string
+ *                   example: Token notifikasi berhasil disimpan
+ *       400:
+ *         description: Validation failed
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       401:
+ *         description: No token provided or invalid/expired token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       404:
+ *         description: User not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.patch("/fcm-token", authenticate, updateFcmToken);
+
 router.get("/profile", authenticate, getProfile);
 router.patch("/profile", authenticate, updateProfile);
 
