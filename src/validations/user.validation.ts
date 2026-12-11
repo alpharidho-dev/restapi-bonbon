@@ -19,4 +19,14 @@ export const updateProfileSchema = z.object({
   heirPhone: z.string().trim().max(20, "Heir phone must be at most 20 characters").optional(),
 });
 
+export const fcmTokenSchema = z.object({
+  // Token FCM/FID dari firebase_messaging; panjang wajar < 255 karakter.
+  fcmToken: z
+    .string()
+    .trim()
+    .min(1, "FCM token is required")
+    .max(255, "FCM token must be at most 255 characters"),
+});
+
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type FcmTokenInput = z.infer<typeof fcmTokenSchema>;

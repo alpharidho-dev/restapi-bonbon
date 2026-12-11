@@ -3,12 +3,16 @@ import { eq } from "drizzle-orm";
 import { ZodError } from "zod";
 import { db } from "../config/db.js";
 import { users } from "../config/schema.js";
-import { updateProfileSchema } from "../validations/user.validation.js";
+import {
+  fcmTokenSchema,
+  updateProfileSchema,
+} from "../validations/user.validation.js";
 
 type UserRow = typeof users.$inferSelect;
 
 function toSafeUser(user: UserRow) {
-  const { passwordHash, ...safeUser } = user;
+  // Token perangkat tidak boleh keluar lewat API profil.
+  const { passwordHash, fcmToken, ...safeUser } = user;
   return safeUser;
 }
 
@@ -43,6 +47,61 @@ export async function getProfile(req: Request, res: Response) {
     });
   } catch (error) {
     console.error("Get profile failed:", error);
+    return res.status(500).json({
+      status: "error",
+      message: "Internal server error",
+    });
+  }
+}
+
+/**
+ * Simpan token FCM perangkat yang sedang login (`PATCH /users/fcm-token`).
+ *
+ * Satu user bisa berganti perangkat, jadi token ditimpa (bukan ditambah).
+ * Token tidak pernah dikembalikan di response.
+ */
+export async function updateFcmToken(req: Request, res: Response) {
+  try {
+    const { fcmToken } = fcmTokenSchema.parse(req.body);
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({
+        status: "error",
+        message: "Unauthorized: Authentication required",
+      });
+    }
+
+    const [updatedUser] = await db
+      .update(users)
+      .set({ fcmToken })
+      .where(eq(users.id, userId))
+      .returning({ id: users.id });
+
+    if (!updatedUser) {
+      return res.status(404).json({
+        status: "error",
+        message: "User tidak ditemukan",
+      });
+    }
+
+    return res.status(200).json({
+      status: "success",
+      message: "Token notifikasi berhasil disimpan",
+    });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return res.status(400).json({
+        status: "error",
+        message: "Validation failed",
+        errors: error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
+    }
+
+    console.error("Update FCM token failed:", error);
     return res.status(500).json({
       status: "error",
       message: "Internal server error",
