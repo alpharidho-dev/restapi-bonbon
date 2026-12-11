@@ -7,6 +7,7 @@ import {
   type NotificationBatchRow,
   type NotificationStore,
   type NotificationType,
+  type PushSender,
 } from "../../src/utils/notification.js";
 
 interface StoredNotification {
@@ -23,6 +24,7 @@ interface StoredNotification {
 /** Store in-memory dengan semantik filter yang sama seperti query Drizzle. */
 class MemoryNotificationStore implements NotificationStore {
   rows: StoredNotification[] = [];
+  fcmToken: string | null = null;
   failNextWrite = false;
   private nextId = 1;
 
@@ -68,6 +70,11 @@ class MemoryNotificationStore implements NotificationStore {
     if (patch.debtId) row.debtId = patch.debtId;
   }
 
+  async findFcmToken(userId: string): Promise<string | null> {
+    // Token hanya dimiliki user-1 pada data uji.
+    return userId === "user-1" ? this.fcmToken : null;
+  }
+
   async insert(row: {
     userId: string;
     title: string;
@@ -103,6 +110,7 @@ function enableClock(): void {
 function notify(
   store: NotificationStore,
   overrides: Partial<CreateNotificationInput> = {},
+  sendPush?: PushSender,
 ): Promise<void> {
   return createNotification(
     {
@@ -114,6 +122,7 @@ function notify(
       ...overrides,
     },
     store,
+    sendPush,
   );
 }
 
@@ -251,6 +260,63 @@ test("notifikasi tanpa debtId tetap valid tanpa referensi bon", async () => {
 
     assert.equal(store.rows.length, 1);
     assert.equal(store.rows[0].debtId, undefined);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("push FCM dikirim setelah notifikasi tersimpan", async () => {
+  enableClock();
+  try {
+    const store = new MemoryNotificationStore();
+    store.fcmToken = "fcm-token-1";
+    const sent: Array<Record<string, unknown>> = [];
+
+    await notify(store, {}, async (payload) => {
+      sent.push(payload);
+    });
+
+    assert.equal(sent.length, 1);
+    assert.deepEqual(sent[0], {
+      token: "fcm-token-1",
+      title: "Bon Baru Masuk",
+      message: "Bon baru masuk dan menunggu persetujuan Anda",
+      type: "DEBT_NEW",
+      debtId: "debt-1",
+    });
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("user tanpa token FCM tidak menerima push", async () => {
+  enableClock();
+  try {
+    const store = new MemoryNotificationStore();
+    let calls = 0;
+
+    await notify(store, {}, async () => {
+      calls += 1;
+    });
+
+    assert.equal(calls, 0);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("kegagalan FCM tidak dilempar dan notifikasi tetap tersimpan", async () => {
+  enableClock();
+  try {
+    const store = new MemoryNotificationStore();
+    store.fcmToken = "fcm-token-1";
+
+    await assert.doesNotReject(
+      notify(store, {}, async () => {
+        throw new Error("FCM unavailable");
+      }),
+    );
+    assert.equal(store.rows.length, 1);
   } finally {
     mock.timers.reset();
   }

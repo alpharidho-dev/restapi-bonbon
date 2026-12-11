@@ -23,6 +23,8 @@ export const users = pgTable("users", {
   badgeLevel: varchar("badge_level", { length: 20 }),
   isPhoneVerified: boolean("is_phone_verified").notNull().default(false),
   heirPhone: varchar("heir_phone", { length: 20 }),
+  // Token perangkat FCM untuk push notification; null bila belum terdaftar.
+  fcmToken: varchar("fcm_token", { length: 255 }),
   strikeCount: integer("strike_count").notNull().default(0),
   blockedUntil: timestamp("blocked_until"),
   createdAt: timestamp("created_at").notNull().defaultNow(),

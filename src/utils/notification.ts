@@ -1,6 +1,7 @@
 import { and, desc, eq, gt } from "drizzle-orm";
 import { db } from "../config/db.js";
-import { notifications } from "../config/schema.js";
+import { notifications, users } from "../config/schema.js";
+import { sendPushNotification } from "./push.js";
 
 /**
  * Tipe notifikasi. Disimpan mentah di kolom `notifications.type` supaya FE bisa
@@ -58,7 +59,18 @@ export interface NotificationStore {
     debtId?: string;
     createdAt: Date;
   }): Promise<void>;
+  /** Token FCM user, atau `null` bila perangkat belum terdaftar. */
+  findFcmToken?(userId: string): Promise<string | null>;
 }
+
+/** Pengirim push yang bisa diganti saat test. */
+export type PushSender = (input: {
+  token: string;
+  title: string;
+  message: string;
+  type: NotificationType;
+  debtId?: string;
+}) => Promise<void>;
 
 /** Jendela batching SRS 3.4: maksimal 1 notifikasi per 10 menit untuk tipe sama. */
 export const NOTIFICATION_BATCH_WINDOW_MS = 10 * 60 * 1000;
@@ -111,6 +123,17 @@ const drizzleNotificationStore: NotificationStore = {
   async insert(row) {
     await db.insert(notifications).values(row);
   },
+
+  async findFcmToken(userId) {
+    const [row] = await db
+      .select({ fcmToken: users.fcmToken })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+
+    const token = row?.fcmToken?.trim();
+    return token ? token : null;
+  },
 };
 
 /**
@@ -120,6 +143,10 @@ const drizzleNotificationStore: NotificationStore = {
  * itu yang di-update (pesan diberi prefiks jumlah kejadian + `created_at`
  * dimajukan agar naik ke atas daftar). Selain itu, baris baru di-insert.
  *
+ * Setelah baris tersimpan (insert maupun update batch), push FCM dikirim ke
+ * token perangkat user bila ada. Push bersifat best-effort: kegagalan FCM
+ * tidak memengaruhi notifikasi di database maupun proses bisnis pemanggil.
+ *
  * Sengaja tidak melempar error: notifikasi adalah efek samping, sehingga
  * kegagalannya tidak boleh menggagalkan (atau ikut me-rollback) proses bisnis
  * utama seperti approve bon, verifikasi pembayaran, atau putusan banding.
@@ -127,6 +154,7 @@ const drizzleNotificationStore: NotificationStore = {
 export async function createNotification(
   { userId, title, message, type, debtId }: CreateNotificationInput,
   store: NotificationStore = drizzleNotificationStore,
+  sendPush: PushSender = sendPushNotification,
 ): Promise<void> {
   try {
     const now = new Date();
@@ -145,19 +173,34 @@ export async function createNotification(
         createdAt: now,
         ...(debtId ? { debtId } : {}),
       });
-      return;
+    } else {
+      await store.insert({
+        userId,
+        title,
+        message,
+        type,
+        debtId,
+        createdAt: now,
+      });
     }
-
-    await store.insert({
-      userId,
-      title,
-      message,
-      type,
-      debtId,
-      createdAt: now,
-    });
   } catch (error) {
     console.error("Create notification failed:", {
+      userId,
+      type,
+      debtId,
+      error,
+    });
+    // Tanpa baris di database, tidak ada gunanya mengirim push.
+    return;
+  }
+
+  try {
+    const token = await store.findFcmToken?.(userId);
+    if (!token) return;
+
+    await sendPush({ token, title, message, type, debtId });
+  } catch (error) {
+    console.error("Send push notification failed:", {
       userId,
       type,
       debtId,

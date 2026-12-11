@@ -1,5 +1,10 @@
 node_modules/
 dist/
 .env
+# Kredensial Firebase Admin tidak boleh masuk repository.
+service-account.json
+service-account*.json
+
+
 .freebuff
 AGENTS.md
