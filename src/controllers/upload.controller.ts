@@ -28,7 +28,26 @@ export const upload = multer({
 function uploadBufferToCloudinary(buffer: Buffer): Promise<UploadApiResponse> {
   return new Promise((resolve, reject) => {
     const uploadStream = cloudinary.uploader.upload_stream(
-      { folder: "bonbon" },
+      {
+        folder: "bonbon",
+        // Watermark digital "BonBon" di-bake saat upload (SRS 3.3.5) supaya
+        // URL yang tersimpan di database sudah ber-watermark.
+        transformation: [
+          {
+            overlay: {
+              font_family: "Arial",
+              font_size: 36,
+              font_weight: "bold",
+              text: "BonBon",
+            },
+            color: "#FFFFFF",
+            opacity: 60,
+            gravity: "south_east",
+            x: 16,
+            y: 16,
+          },
+        ],
+      },
       (error, result) => {
         if (error || !result) {
           reject(error ?? new Error("Cloudinary upload failed"));
