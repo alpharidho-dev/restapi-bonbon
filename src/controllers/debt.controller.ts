@@ -80,6 +80,17 @@ export async function createDebt(req: Request, res: Response) {
       })
       .returning();
 
+    // Non-blocking: owner diberi tahu ada bon masuk yang menunggu persetujuan.
+    if (newDebt) {
+      await createNotification({
+        userId: store.ownerId,
+        title: "Bon Baru Masuk",
+        message: "Bon baru masuk dan menunggu persetujuan Anda",
+        type: "DEBT_NEW",
+        debtId: newDebt.id,
+      });
+    }
+
     return res.status(201).json({
       status: "success",
       message: "Bon berhasil dibuat",
@@ -375,11 +386,13 @@ export async function approveDebt(req: Request, res: Response) {
     }
 
     // Non-blocking: kegagalan notifikasi tidak membatalkan approve yang sukses.
-    await createNotification(
-      debt.customerId,
-      "Bon Disetujui",
-      "Bon Anda telah disetujui oleh owner",
-    );
+    await createNotification({
+      userId: debt.customerId,
+      title: "Bon Disetujui",
+      message: "Bon Anda telah disetujui oleh owner",
+      type: "DEBT_APPROVED",
+      debtId,
+    });
 
     return res.status(200).json({
       status: "success",
@@ -459,11 +472,13 @@ export async function rejectDebt(req: Request, res: Response) {
     }
 
     // Non-blocking: kegagalan notifikasi tidak membatalkan penolakan yang sukses.
-    await createNotification(
-      debt.customerId,
-      "Bon Ditolak",
-      `Bon Anda ditolak. Alasan: ${rejection_reason}`,
-    );
+    await createNotification({
+      userId: debt.customerId,
+      title: "Bon Ditolak",
+      message: `Bon Anda ditolak. Alasan: ${rejection_reason}`,
+      type: "DEBT_REJECTED",
+      debtId,
+    });
 
     return res.status(200).json({
       status: "success",
@@ -582,9 +597,16 @@ export async function claimPayment(req: Request, res: Response) {
     }
 
     // Kepemilikan bon: bon milik customer lain dijawab 404 agar tidak bocor.
+    // ownerId ikut diambil supaya owner bisa dinotifikasi saat klaim masuk.
     const [debt] = await db
-      .select({ id: debts.id, status: debts.status, amount: debts.amount })
+      .select({
+        id: debts.id,
+        status: debts.status,
+        amount: debts.amount,
+        ownerId: stores.ownerId,
+      })
       .from(debts)
+      .innerJoin(stores, eq(debts.storeId, stores.id))
       .where(and(eq(debts.id, debtId), eq(debts.customerId, customerId)))
       .limit(1);
 
@@ -636,6 +658,15 @@ export async function claimPayment(req: Request, res: Response) {
         message: "Bon tidak dalam status AKTIF",
       });
     }
+
+    // Non-blocking: owner diberi tahu ada klaim pembayaran yang perlu diproses.
+    await createNotification({
+      userId: debt.ownerId,
+      title: "Klaim Pembayaran Baru",
+      message: "Customer mengirim klaim pembayaran untuk bon",
+      type: "PAYMENT_CLAIMED",
+      debtId,
+    });
 
     return res.status(200).json({
       status: "success",
@@ -765,11 +796,13 @@ export async function verifyPayment(req: Request, res: Response) {
 
     // Non-blocking: kegagalan notifikasi tidak membatalkan verifikasi yang sukses.
     if (action === "APPROVE") {
-      await createNotification(
-        debt.customerId,
-        "Pembayaran Diverifikasi",
-        "Pembayaran Anda telah diverifikasi. Bon Lunas.",
-      );
+      await createNotification({
+        userId: debt.customerId,
+        title: "Pembayaran Diverifikasi",
+        message: "Pembayaran Anda telah diverifikasi. Bon Lunas.",
+        type: "PAYMENT_VERIFIED",
+        debtId,
+      });
     }
 
     return res.status(200).json({
