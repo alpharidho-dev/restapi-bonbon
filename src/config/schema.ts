@@ -122,12 +122,15 @@ export const disputes = pgTable("disputes", {
 // Notifikasi per user (mis. hasil verifikasi, banding, atau suspend). Tabel ini
 // sudah ada di database; is_read nullable dengan default false.
 // `type` nullable agar baris lama (sebelum batching) tetap valid.
+// `debt_id` nullable supaya notifikasi lama (dan notif yang tidak terkait bon,
+// mis. suspend akun) tetap valid; FE memakainya untuk navigasi ke detail bon.
 export const notifications = pgTable("notifications", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id").notNull(),
   title: varchar("title", { length: 100 }).notNull(),
   message: text("message").notNull(),
   type: varchar("type", { length: 50 }),
+  debtId: uuid("debt_id").references(() => debts.id, { onDelete: "set null" }),
   isRead: boolean("is_read").default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });

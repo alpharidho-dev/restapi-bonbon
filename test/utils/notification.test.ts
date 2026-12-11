@@ -15,6 +15,7 @@ interface StoredNotification {
   title: string;
   message: string;
   type: string;
+  debtId?: string;
   isRead: boolean;
   createdAt: Date;
 }
@@ -46,7 +47,12 @@ class MemoryNotificationStore implements NotificationStore {
 
   async updateBatched(
     id: string,
-    patch: { title: string; message: string; createdAt: Date },
+    patch: {
+      title: string;
+      message: string;
+      createdAt: Date;
+      debtId?: string;
+    },
   ): Promise<void> {
     if (this.failNextWrite) {
       this.failNextWrite = false;
@@ -59,6 +65,7 @@ class MemoryNotificationStore implements NotificationStore {
     row.title = patch.title;
     row.message = patch.message;
     row.createdAt = patch.createdAt;
+    if (patch.debtId) row.debtId = patch.debtId;
   }
 
   async insert(row: {
@@ -66,6 +73,7 @@ class MemoryNotificationStore implements NotificationStore {
     title: string;
     message: string;
     type: NotificationType;
+    debtId?: string;
     createdAt: Date;
   }): Promise<void> {
     if (this.failNextWrite) {
@@ -79,6 +87,7 @@ class MemoryNotificationStore implements NotificationStore {
       title: row.title,
       message: row.message,
       type: row.type,
+      debtId: row.debtId,
       isRead: false,
       createdAt: row.createdAt,
     });
@@ -101,6 +110,7 @@ function notify(
       title: "Bon Baru Masuk",
       message: "Bon baru masuk dan menunggu persetujuan Anda",
       type: "DEBT_NEW",
+      debtId: "debt-1",
       ...overrides,
     },
     store,
@@ -205,6 +215,42 @@ test("baris batch lama tanpa prefiks dihitung sebagai 1 lalu jadi 2", async () =
       store.rows[0].message,
       "[2] Bon baru masuk dan menunggu persetujuan Anda",
     );
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("debt_id ikut disimpan saat insert dan diperbarui saat batching", async () => {
+  enableClock();
+  try {
+    const store = new MemoryNotificationStore();
+
+    await notify(store, { debtId: "debt-1" });
+    assert.equal(store.rows[0].debtId, "debt-1");
+
+    mock.timers.tick(30_000);
+    await notify(store, { debtId: "debt-2" });
+
+    assert.equal(store.rows.length, 1);
+    assert.equal(
+      store.rows[0].message,
+      "[2] Bon baru masuk dan menunggu persetujuan Anda",
+    );
+    assert.equal(store.rows[0].debtId, "debt-2");
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("notifikasi tanpa debtId tetap valid tanpa referensi bon", async () => {
+  enableClock();
+  try {
+    const store = new MemoryNotificationStore();
+
+    await notify(store, { debtId: undefined });
+
+    assert.equal(store.rows.length, 1);
+    assert.equal(store.rows[0].debtId, undefined);
   } finally {
     mock.timers.reset();
   }

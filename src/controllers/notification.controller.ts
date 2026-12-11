@@ -17,6 +17,9 @@ export async function getNotifications(req: Request, res: Response) {
     }
 
     // Hanya notifikasi milik user yang login, terbaru lebih dulu.
+    // select() tanpa argumen kolom mengambil seluruh kolom, termasuk `debtId`
+    // (kolom `debt_id`) yang dipakai FE untuk navigasi ke detail bon. Jangan
+    // diganti menjadi select parsial tanpa menyertakan debtId.
     const userNotifications = await db
       .select()
       .from(notifications)
