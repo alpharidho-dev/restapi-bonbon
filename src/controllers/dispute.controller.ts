@@ -127,6 +127,18 @@ export async function createDispute(req: Request, res: Response) {
       });
     }
 
+    // Non-blocking: pihak lawan diberi tahu bahwa banding sudah dibuka.
+    const counterpartyId =
+      userId === debt.customerId ? debt.ownerId : debt.customerId;
+
+    await createNotification({
+      userId: counterpartyId,
+      title: "Banding Dibuka",
+      message: `Banding dibuka untuk bon ${debtId}`,
+      type: "DISPUTE_OPENED",
+      debtId,
+    });
+
     return res.status(201).json({
       status: "success",
       message: "Banding berhasil diajukan",
@@ -280,16 +292,20 @@ export async function resolveDispute(req: Request, res: Response) {
       winner === "CUSTOMER" ? dispute.ownerId : dispute.customerId;
 
     await Promise.all([
-      createNotification(
-        winnerId,
-        "Banding Dimenangkan",
-        `Banding Anda untuk bon ${dispute.debtId} dimenangkan. Catatan CS: ${resolution_note}`,
-      ),
-      createNotification(
-        loserId,
-        "Banding Dikalahkan",
-        `Banding untuk bon ${dispute.debtId} diputuskan untuk pihak lawan. Catatan CS: ${resolution_note}`,
-      ),
+      createNotification({
+        userId: winnerId,
+        title: "Banding Dimenangkan",
+        message: `Banding Anda untuk bon ${dispute.debtId} dimenangkan. Catatan CS: ${resolution_note}`,
+        type: "DISPUTE_RESOLVED",
+        debtId: dispute.debtId,
+      }),
+      createNotification({
+        userId: loserId,
+        title: "Banding Dikalahkan",
+        message: `Banding untuk bon ${dispute.debtId} diputuskan untuk pihak lawan. Catatan CS: ${resolution_note}`,
+        type: "DISPUTE_RESOLVED",
+        debtId: dispute.debtId,
+      }),
     ]);
 
     return res.status(200).json({
