@@ -238,6 +238,66 @@ export async function getOwnerDebts(req: Request, res: Response) {
   }
 }
 
+/**
+ * Daftar SELURUH bon milik toko owner yang login (tanpa filter status).
+ * Dipakai dashboard owner untuk memisahkan data ke tab Pengajuan, Berjalan,
+ * dan Riwayat di sisi client. Nama toko dan nama customer ikut di-join supaya
+ * UI tidak perlu request tambahan per kartu.
+ */
+export async function getOwnerAllDebts(req: Request, res: Response) {
+  try {
+    const ownerId = req.user?.id;
+
+    if (!ownerId) {
+      return res.status(401).json({
+        status: "error",
+        message: "Unauthorized: Authentication required",
+      });
+    }
+
+    // Multi-tenant isolation: filter langsung di kolom ownerId milik stores,
+    // sehingga owner hanya melihat bon dari toko miliknya sendiri.
+    // Sengaja TANPA filter status agar semua bon (MENUNGGU, DISETUJUI, AKTIF,
+    // VERIFIKASI, DITOLAK, LUNAS, MACET, dst.) bisa dikelompokkan jadi tab.
+    const ownerDebts = await db
+      .select({
+        id: debts.id,
+        storeId: debts.storeId,
+        storeName: stores.name,
+        customerId: debts.customerId,
+        customerName: users.name,
+        amount: debts.amount,
+        amountPaid: debts.amountPaid,
+        status: debts.status,
+        description: debts.description,
+        rejectionReason: debts.rejectionReason,
+        dueDate: debts.dueDate,
+        proofImageUrl: debts.proofImageUrl,
+        paymentMethod: debts.paymentMethod,
+        note: debts.note,
+        createdAt: debts.createdAt,
+        updatedAt: debts.updatedAt,
+      })
+      .from(debts)
+      .innerJoin(stores, eq(debts.storeId, stores.id))
+      .innerJoin(users, eq(debts.customerId, users.id))
+      .where(eq(stores.ownerId, ownerId))
+      .orderBy(desc(debts.createdAt));
+
+    return res.status(200).json({
+      status: "success",
+      message: "Daftar seluruh bon berhasil diambil",
+      data: ownerDebts,
+    });
+  } catch (error) {
+    console.error("Get owner all debts failed:", error);
+    return res.status(500).json({
+      status: "error",
+      message: "Internal server error",
+    });
+  }
+}
+
 export async function approveDebt(req: Request, res: Response) {
   try {
     const { id: debtId } = debtIdParamSchema.parse(req.params);
