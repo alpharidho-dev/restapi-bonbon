@@ -20,11 +20,7 @@ export interface CreateNotificationInput {
   title: string;
   message: string;
   type: NotificationType;
-  /**
-   * Bon yang memicu notifikasi. Belum disimpan karena tabel `notifications`
-   * belum punya kolom `debt_id`; untuk sekarang dipakai sebagai konteks log
-   * saat insert/update gagal.
-   */
+  /** Bon yang memicu notifikasi, dipakai FE untuk membuka detail bon. */
   debtId?: string;
 }
 
@@ -47,13 +43,19 @@ export interface NotificationStore {
   ): Promise<NotificationBatchRow | null>;
   updateBatched(
     id: string,
-    patch: { title: string; message: string; createdAt: Date },
+    patch: {
+      title: string;
+      message: string;
+      createdAt: Date;
+      debtId?: string;
+    },
   ): Promise<void>;
   insert(row: {
     userId: string;
     title: string;
     message: string;
     type: NotificationType;
+    debtId?: string;
     createdAt: Date;
   }): Promise<void>;
 }
@@ -141,11 +143,19 @@ export async function createNotification(
         title,
         message: merged.message,
         createdAt: now,
+        ...(debtId ? { debtId } : {}),
       });
       return;
     }
 
-    await store.insert({ userId, title, message, type, createdAt: now });
+    await store.insert({
+      userId,
+      title,
+      message,
+      type,
+      debtId,
+      createdAt: now,
+    });
   } catch (error) {
     console.error("Create notification failed:", {
       userId,
