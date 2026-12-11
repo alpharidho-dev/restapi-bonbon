@@ -1,5 +1,10 @@
 import express from "express";
-import { register, login } from "../controllers/auth.controller.js";
+import {
+  register,
+  login,
+  upgradeToOwner,
+} from "../controllers/auth.controller.js";
+import { authenticate } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();
 
@@ -177,5 +182,48 @@ router.post("/register", register);
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.post("/login", login);
+
+/**
+ * @openapi
+ * /api/auth/upgrade-owner:
+ *   post:
+ *     summary: Upgrade akun customer menjadi owner
+ *     description: >
+ *       Menambahkan role `owner` ke akun yang sedang login tanpa menghapus
+ *       role `customer`. Endpoint idempoten: pemanggilan ulang tidak membuat
+ *       baris `user_roles` duplikat. Token yang sedang dipakai tetap berlaku
+ *       karena middleware memuat ulang role dari database.
+ *     tags:
+ *       - Auth
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Role owner sudah aktif pada akun
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: string
+ *                   example: success
+ *                 message:
+ *                   type: string
+ *                   example: Akun berhasil diupgrade menjadi owner
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     roles:
+ *                       type: array
+ *                       items:
+ *                         type: string
+ *                       example: ["customer", "owner"]
+ *       401:
+ *         description: Token tidak ada atau tidak valid
+ *       500:
+ *         description: Role owner belum di-seed atau kesalahan server
+ */
+router.post("/upgrade-owner", authenticate, upgradeToOwner);
 
 export default router;

@@ -117,6 +117,66 @@ export async function register(req: Request, res: Response) {
   }
 }
 
+/// Tambahkan role `owner` ke akun yang sedang login. Idempoten: akun yang
+/// sudah owner tidak mendapat baris `user_roles` kedua. Token lama tetap sah
+/// karena middleware memuat ulang role dari database pada setiap request.
+export async function upgradeToOwner(req: Request, res: Response) {
+  try {
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({
+        status: "error",
+        message: "Unauthorized: Authentication required",
+      });
+    }
+
+    const currentRoles = await findRoleNamesByUserId(userId);
+
+    if (currentRoles.includes("owner")) {
+      return res.status(200).json({
+        status: "success",
+        message: "Akun sudah memiliki akses owner",
+        data: { roles: currentRoles },
+      });
+    }
+
+    const [ownerRole] = await db
+      .select({ id: roles.id })
+      .from(roles)
+      .where(eq(roles.name, "owner"))
+      .limit(1);
+
+    if (!ownerRole) {
+      console.error("Upgrade failed: role 'owner' is not seeded");
+
+      return res.status(500).json({
+        status: "error",
+        message: "Internal server error",
+      });
+    }
+
+    await db
+      .insert(userRoles)
+      .values({ userId, roleId: ownerRole.id })
+      .onConflictDoNothing();
+
+    const updatedRoles = await findRoleNamesByUserId(userId);
+
+    return res.status(200).json({
+      status: "success",
+      message: "Akun berhasil diupgrade menjadi owner",
+      data: { roles: updatedRoles },
+    });
+  } catch (error) {
+    console.error("Upgrade to owner failed:", error);
+    return res.status(500).json({
+      status: "error",
+      message: "Internal server error",
+    });
+  }
+}
+
 export async function login(req: Request, res: Response) {
   try {
     const { email, password } = loginSchema.parse(req.body);
